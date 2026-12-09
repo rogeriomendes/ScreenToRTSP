@@ -32,6 +32,17 @@ namespace ScreenToRTSP
                 return;
             }
 
+            AppDomain.CurrentDomain.ProcessExit += (sender, e) =>
+            {
+                CrashLogger.Write("ProcessExit", "ScreenToRTSP process is exiting.");
+            };
+
+            TaskScheduler.UnobservedTaskException += (sender, e) =>
+            {
+                CrashLogger.Write("TaskScheduler.UnobservedTaskException", e.Exception);
+                e.SetObserved();
+            };
+
             AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
             {
                 try
