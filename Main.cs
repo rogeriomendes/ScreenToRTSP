@@ -277,6 +277,7 @@ namespace ScreenToRTSP
                 if (chkSchedule.IsOn) watchdogTimer.Start();
                 else if (!isTransmitting) watchdogTimer.Stop();
                 TriggerAutoSave();
+                RefreshDashboard();
             };
 
             cmbLanguage.SelectionChanged += (s, e) =>
@@ -736,6 +737,62 @@ namespace ScreenToRTSP
             }
         }
 
+        private void PageDashboard_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            double width = e.NewSize.Width;
+            if (width <= 0) return;
+
+            if (DashboardHeaderGrid != null && BtnDashboardRefresh != null)
+            {
+                bool compactHeader = width < 460;
+                Grid.SetRow(BtnDashboardRefresh, compactHeader ? 1 : 0);
+                Grid.SetColumn(BtnDashboardRefresh, compactHeader ? 0 : 1);
+                BtnDashboardRefresh.HorizontalAlignment = compactHeader ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                BtnDashboardRefresh.Margin = compactHeader ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+            }
+
+            if (DashboardControlsHeaderGrid != null && btnStart != null)
+            {
+                bool compactControls = width < 540;
+                Grid.SetRow(btnStart, compactControls ? 1 : 0);
+                Grid.SetColumn(btnStart, compactControls ? 0 : 1);
+                btnStart.HorizontalAlignment = compactControls ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+            }
+
+            if (DashboardCopyButtonsPanel != null)
+            {
+                DashboardCopyButtonsPanel.Orientation = width < 460 ? Orientation.Vertical : Orientation.Horizontal;
+            }
+
+            if (DashboardStatusGrid != null && CardStatusStream != null && CardStatusFfmpeg != null && CardStatusMtx != null)
+            {
+                bool singleColumn = width < 620;
+                DashboardStatusGrid.ColumnDefinitions.Clear();
+                if (singleColumn)
+                {
+                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    Grid.SetRow(CardStatusStream, 0);
+                    Grid.SetColumn(CardStatusStream, 0);
+                    Grid.SetRow(CardStatusFfmpeg, 1);
+                    Grid.SetColumn(CardStatusFfmpeg, 0);
+                    Grid.SetRow(CardStatusMtx, 2);
+                    Grid.SetColumn(CardStatusMtx, 0);
+                }
+                else
+                {
+                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    Grid.SetRow(CardStatusStream, 0);
+                    Grid.SetColumn(CardStatusStream, 0);
+                    Grid.SetRow(CardStatusFfmpeg, 0);
+                    Grid.SetColumn(CardStatusFfmpeg, 1);
+                    Grid.SetRow(CardStatusMtx, 0);
+                    Grid.SetColumn(CardStatusMtx, 2);
+                }
+            }
+        }
+
         private void DashboardRefresh_Click(object sender, RoutedEventArgs e) => RefreshDashboard();
 
         private void DashboardOpenLogs_Click(object sender, RoutedEventArgs e)
@@ -747,12 +804,17 @@ namespace ScreenToRTSP
         private void RefreshDashboard()
         {
             if (DashboardStreamStatus == null) return;
+            _brushRunning ??= new SolidColorBrush(Color.FromArgb(255, 34, 197, 94));
+            _brushStopped ??= new SolidColorBrush(Color.FromArgb(255, 225, 29, 72));
+
             bool ffmpegRunning = mediaServer?.IsFfmpegRunning == true;
             bool mtxRunning = mediaServer?.IsMediaMtxRunning == true;
             DashboardStreamStatus.Text = isTransmitting ? "Transmitindo" : "Parada";
-            DashboardStreamDot.Fill = isTransmitting ? new SolidColorBrush(Color.FromArgb(255, 34, 197, 94)) : new SolidColorBrush(Color.FromArgb(255, 225, 29, 72));
+            DashboardStreamDot.Fill = isTransmitting ? _brushRunning : _brushStopped;
             DashboardFfmpegStatus.Text = ffmpegRunning ? "Ativo" : "Parado";
+            if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = ffmpegRunning ? _brushRunning : _brushStopped;
             DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
+            if (DashboardMtxDot != null) DashboardMtxDot.Fill = mtxRunning ? _brushRunning : _brushStopped;
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
             DashboardScheduleDetails.Text = scheduleEnabled
