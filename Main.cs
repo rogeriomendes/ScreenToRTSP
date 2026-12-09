@@ -709,7 +709,7 @@ namespace ScreenToRTSP
 
         private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
-            if (PageVideo == null || PageNetwork == null || PageAutomation == null ||
+            if (PageDashboard == null || PageVideo == null || PageNetwork == null || PageAutomation == null ||
                 PageConfig == null || PageLogs == null || PageAbout == null)
             {
                 return;
@@ -717,6 +717,7 @@ namespace ScreenToRTSP
 
             if (args.SelectedItem is NavigationViewItem item && item.Tag is string tag)
             {
+                PageDashboard.Visibility = tag == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
                 PageVideo.Visibility = tag == "video" ? Visibility.Visible : Visibility.Collapsed;
                 PageNetwork.Visibility = tag == "network" ? Visibility.Visible : Visibility.Collapsed;
                 PageAutomation.Visibility = tag == "automation" ? Visibility.Visible : Visibility.Collapsed;
@@ -728,9 +729,53 @@ namespace ScreenToRTSP
                 {
                     _logWriter?.FlushToUI();
                 }
+                else if (tag == "dashboard")
+                {
+                    RefreshDashboard();
+                }
             }
         }
 
+        private void DashboardRefresh_Click(object sender, RoutedEventArgs e) => RefreshDashboard();
+
+        private void DashboardOpenLogs_Click(object sender, RoutedEventArgs e)
+        {
+            NavView.SelectedItem = NavLogs;
+            _logWriter?.FlushToUI();
+        }
+
+        private void RefreshDashboard()
+        {
+            if (DashboardStreamStatus == null) return;
+            bool ffmpegRunning = mediaServer?.IsFfmpegRunning == true;
+            bool mtxRunning = mediaServer?.IsMediaMtxRunning == true;
+            DashboardStreamStatus.Text = isTransmitting ? "Transmitindo" : "Parada";
+            DashboardStreamDot.Fill = isTransmitting ? new SolidColorBrush(Color.FromArgb(255, 34, 197, 94)) : new SolidColorBrush(Color.FromArgb(255, 225, 29, 72));
+            DashboardFfmpegStatus.Text = ffmpegRunning ? "Ativo" : "Parado";
+            DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
+            bool scheduleEnabled = chkSchedule?.IsOn == true;
+            DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
+            DashboardScheduleDetails.Text = scheduleEnabled
+                ? "Janela diária: " + ScheduleStartText + " até " + ScheduleEndText + ". O watchdog controla a transmissão conforme o horário."
+                : "A transmissão é controlada manualmente.";
+            DashboardLastUpdated.Text = "Última atualização: " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
+            try
+            {
+                string path = Path.Combine(MonitorHelper.AppDir, "crash.log");
+                if (!File.Exists(path)) { DashboardCriticalEvents.Text = "Nenhuma exceção registrada."; return; }
+                var lines = File.ReadAllLines(path);
+                int start = Math.Max(0, lines.Length - 14);
+                var recent = new StringBuilder();
+                for (int i = start; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    if (string.IsNullOrWhiteSpace(line) || line.StartsWith("------------------------------------------------------------------------")) continue;
+                    recent.AppendLine(line);
+                }
+                DashboardCriticalEvents.Text = recent.Length == 0 ? "Nenhuma exceção registrada." : recent.ToString().Trim();
+            }
+            catch (Exception ex) { DashboardCriticalEvents.Text = "Falha ao ler crash.log: " + ex.Message; }
+        }
         private void LnkRepo_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -1074,6 +1119,7 @@ namespace ScreenToRTSP
                 // Tooltip do ícone na bandeja do sistema
                 trayIcon?.SetTooltip($"{baseTitle} - {stoppedStatus}");
             }
+            RefreshDashboard();
         }
 
         private void BtnStart_Click(object sender, EventArgs e)
@@ -1357,6 +1403,7 @@ namespace ScreenToRTSP
                 }
 
                 lblUrl.Text = labelText.TrimEnd('\n');
+                RefreshDashboard();
             });
         }
     }
