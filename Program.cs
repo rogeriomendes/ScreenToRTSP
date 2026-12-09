@@ -32,13 +32,24 @@ namespace ScreenToRTSP
                 return;
             }
 
+            AppDomain.CurrentDomain.ProcessExit += (sender, e) =>
+            {
+                CrashLogger.Write("ProcessExit", "ScreenToRTSP process is exiting.");
+            };
+
+            TaskScheduler.UnobservedTaskException += (sender, e) =>
+            {
+                CrashLogger.Write("TaskScheduler.UnobservedTaskException", e.Exception);
+                e.SetObserved();
+            };
+
             AppDomain.CurrentDomain.UnhandledException += (sender, e) =>
             {
                 try
                 {
-                    string p = Path.Combine(MonitorHelper.AppDir, "crash.log");
-                    File.WriteAllText(p, e.ExceptionObject.ToString());
-                    MonitorHelper.ShowMessage(e.ExceptionObject.ToString(), "Error", MonitorHelper.MB_ICONERROR);
+                    string details = e.ExceptionObject?.ToString() ?? "Unknown unhandled exception";
+                    CrashLogger.Write("AppDomain.UnhandledException", details);
+                    MonitorHelper.ShowMessage(details, "Error", MonitorHelper.MB_ICONERROR);
                 }
                 catch { }
             };
@@ -57,8 +68,7 @@ namespace ScreenToRTSP
             }
             catch (Exception ex)
             {
-                string p = Path.Combine(MonitorHelper.AppDir, "crash.log");
-                File.WriteAllText(p, ex.ToString());
+                CrashLogger.Write("Program.Main", ex);
                 MonitorHelper.ShowMessage(ex.Message, "Fatal Error", MonitorHelper.MB_ICONERROR);
             }
         }

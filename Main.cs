@@ -136,8 +136,15 @@ namespace ScreenToRTSP
 
             _ = Task.Run(async () =>
             {
-                await DependencyManager.WarmupVersionCacheAsync();
-                DispatcherQueue.TryEnqueue(RefreshAboutVersionLabels);
+                try
+                {
+                    await DependencyManager.WarmupVersionCacheAsync();
+                    DispatcherQueue.TryEnqueue(RefreshAboutVersionLabels);
+                }
+                catch (Exception ex)
+                {
+                    CrashLogger.Write("DependencyManager.WarmupVersionCacheAsync", ex);
+                }
             });
 
             bool startMinimized = startupArgs != null && Array.IndexOf(startupArgs, "--minimized") >= 0;
@@ -152,7 +159,7 @@ namespace ScreenToRTSP
                 StartClick();
             }
 
-            _ = RunBackgroundUpdateCheck();
+            _ = RunBackgroundUpdateCheckSafeAsync();
         }
 
         public async Task<bool> RunDependencyDownloadWithOverlayAsync(bool force = false)
@@ -190,14 +197,21 @@ namespace ScreenToRTSP
                 Microsoft.UI.WindowId windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
                 _appWindow = AppWindow.GetFromWindowId(windowId);
 
-                const int winWidth = 1060;
-                const int winHeight = 800;
+                var displayArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
+                int workWidth = displayArea?.WorkArea.Width ?? 1280;
+                int workHeight = displayArea?.WorkArea.Height ?? 800;
+                // AppWindow dimensions are physical pixels. Keep margins for taskbar/title bar
+                // and clamp the initial size to the actual work area on small/DPI-scaled screens.
+                int winWidth = Math.Min(1060, Math.Max(320, workWidth - 48));
+                int winHeight = Math.Min(800, Math.Max(320, workHeight - 48));
                 _appWindow.Resize(new SizeInt32(winWidth, winHeight));
 
                 if (_appWindow.Presenter is OverlappedPresenter presenter)
                 {
-                    presenter.IsMaximizable = false;
-                    presenter.IsResizable = false;
+                    presenter.IsMaximizable = true;
+                    presenter.IsResizable = true;
+                    presenter.PreferredMinimumWidth = Math.Min(520, Math.Max(320, workWidth - 48));
+                    presenter.PreferredMinimumHeight = Math.Min(540, Math.Max(320, workHeight - 48));
                 }
 
                 string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "icon.ico");
@@ -206,12 +220,11 @@ namespace ScreenToRTSP
                     _appWindow.SetIcon(icoPath);
                 }
 
-                var displayArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
                 if (displayArea != null)
                 {
-                    int x = (displayArea.WorkArea.Width - winWidth) / 2;
-                    int y = (displayArea.WorkArea.Height - winHeight) / 2;
-                    _appWindow.Move(new PointInt32(Math.Max(0, x), Math.Max(0, y)));
+                    int x = displayArea.WorkArea.X + Math.Max(0, (displayArea.WorkArea.Width - winWidth) / 2);
+                    int y = displayArea.WorkArea.Y + Math.Max(0, (displayArea.WorkArea.Height - winHeight) / 2);
+                    _appWindow.Move(new PointInt32(x, y));
                 }
 
                 this.ExtendsContentIntoTitleBar = true;
@@ -266,6 +279,7 @@ namespace ScreenToRTSP
                 if (chkSchedule.IsOn) watchdogTimer.Start();
                 else if (!isTransmitting) watchdogTimer.Stop();
                 TriggerAutoSave();
+                RefreshDashboard();
             };
 
             cmbLanguage.SelectionChanged += (s, e) =>
@@ -623,7 +637,7 @@ namespace ScreenToRTSP
 
             var updateTimer = DispatcherQueue.CreateTimer();
             updateTimer.Interval = TimeSpan.FromHours(24);
-            updateTimer.Tick += async (s, e) => await RunBackgroundUpdateCheck();
+            updateTimer.Tick += async (s, e) => await RunBackgroundUpdateCheckSafeAsync();
             updateTimer.Start();
 
             autoSaveTimer = DispatcherQueue.CreateTimer();
@@ -698,7 +712,7 @@ namespace ScreenToRTSP
 
         private void NavView_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
         {
-            if (PageVideo == null || PageNetwork == null || PageAutomation == null ||
+            if (PageDashboard == null || PageVideo == null || PageNetwork == null || PageAutomation == null ||
                 PageConfig == null || PageLogs == null || PageAbout == null)
             {
                 return;
@@ -706,6 +720,7 @@ namespace ScreenToRTSP
 
             if (args.SelectedItem is NavigationViewItem item && item.Tag is string tag)
             {
+                PageDashboard.Visibility = tag == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
                 PageVideo.Visibility = tag == "video" ? Visibility.Visible : Visibility.Collapsed;
                 PageNetwork.Visibility = tag == "network" ? Visibility.Visible : Visibility.Collapsed;
                 PageAutomation.Visibility = tag == "automation" ? Visibility.Visible : Visibility.Collapsed;
@@ -717,9 +732,208 @@ namespace ScreenToRTSP
                 {
                     _logWriter?.FlushToUI();
                 }
+                else if (tag == "dashboard")
+                {
+                    RefreshDashboard();
+                }
             }
         }
 
+        private bool? _isDashboardCompactHeader;
+        private bool? _isDashboardCompactControls;
+        private bool? _isDashboardCompactLinks;
+        private bool? _isDashboardSingleColumn;
+
+        private void PageDashboard_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            double width = e.NewSize.Width;
+            if (width <= 0) return;
+
+            if (DashboardHeaderGrid != null && BtnDashboardRefresh != null)
+            {
+                bool compactHeader = width < 460;
+                if (_isDashboardCompactHeader != compactHeader)
+                {
+                    _isDashboardCompactHeader = compactHeader;
+                    DashboardHeaderGrid.ColumnDefinitions.Clear();
+                    DashboardHeaderGrid.RowDefinitions.Clear();
+                    if (compactHeader)
+                    {
+                        DashboardHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(BtnDashboardRefresh, 1);
+                        Grid.SetColumn(BtnDashboardRefresh, 0);
+                        BtnDashboardRefresh.HorizontalAlignment = HorizontalAlignment.Left;
+                        BtnDashboardRefresh.Margin = new Thickness(0, 8, 0, 0);
+                    }
+                    else
+                    {
+                        DashboardHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        Grid.SetRow(BtnDashboardRefresh, 0);
+                        Grid.SetColumn(BtnDashboardRefresh, 1);
+                        BtnDashboardRefresh.HorizontalAlignment = HorizontalAlignment.Right;
+                        BtnDashboardRefresh.Margin = new Thickness(0);
+                    }
+                }
+            }
+
+            if (DashboardControlsHeaderGrid != null && btnStart != null)
+            {
+                bool compactControls = width < 540;
+                if (_isDashboardCompactControls != compactControls)
+                {
+                    _isDashboardCompactControls = compactControls;
+                    DashboardControlsHeaderGrid.ColumnDefinitions.Clear();
+                    DashboardControlsHeaderGrid.RowDefinitions.Clear();
+                    if (compactControls)
+                    {
+                        DashboardControlsHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardControlsHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardControlsHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(btnStart, 1);
+                        Grid.SetColumn(btnStart, 0);
+                        btnStart.HorizontalAlignment = HorizontalAlignment.Stretch;
+                        btnStart.Margin = new Thickness(0, 10, 0, 0);
+                    }
+                    else
+                    {
+                        DashboardControlsHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardControlsHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        Grid.SetRow(btnStart, 0);
+                        Grid.SetColumn(btnStart, 1);
+                        btnStart.HorizontalAlignment = HorizontalAlignment.Right;
+                        btnStart.Margin = new Thickness(0);
+                    }
+                }
+            }
+
+            if (DashboardPrimaryLinkGrid != null && DashboardSecondaryLinkGrid != null && btnCopyLan != null && btnCopyLocal != null)
+            {
+                bool compactLinks = width < 560;
+                if (_isDashboardCompactLinks != compactLinks)
+                {
+                    _isDashboardCompactLinks = compactLinks;
+                    ApplyCompactLinkRowLayout(DashboardPrimaryLinkGrid, btnCopyLan, compactLinks);
+                    ApplyCompactLinkRowLayout(DashboardSecondaryLinkGrid, btnCopyLocal, compactLinks);
+                }
+            }
+
+            if (DashboardStatusGrid != null && CardStatusStream != null && CardStatusFfmpeg != null && CardStatusMtx != null)
+            {
+                bool singleColumn = width < 620;
+                if (_isDashboardSingleColumn != singleColumn)
+                {
+                    _isDashboardSingleColumn = singleColumn;
+                    DashboardStatusGrid.ColumnDefinitions.Clear();
+                    DashboardStatusGrid.RowDefinitions.Clear();
+                    if (singleColumn)
+                    {
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(CardStatusStream, 0);
+                        Grid.SetColumn(CardStatusStream, 0);
+                        Grid.SetRow(CardStatusFfmpeg, 1);
+                        Grid.SetColumn(CardStatusFfmpeg, 0);
+                        Grid.SetRow(CardStatusMtx, 2);
+                        Grid.SetColumn(CardStatusMtx, 0);
+                    }
+                    else
+                    {
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(CardStatusStream, 0);
+                        Grid.SetColumn(CardStatusStream, 0);
+                        Grid.SetRow(CardStatusFfmpeg, 0);
+                        Grid.SetColumn(CardStatusFfmpeg, 1);
+                        Grid.SetRow(CardStatusMtx, 0);
+                        Grid.SetColumn(CardStatusMtx, 2);
+                    }
+                }
+            }
+        }
+
+        private static void ApplyCompactLinkRowLayout(Grid grid, Button button, bool compact)
+        {
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            if (compact)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetRow(button, 1);
+                Grid.SetColumn(button, 0);
+                button.HorizontalAlignment = HorizontalAlignment.Left;
+                button.Margin = new Thickness(0, 6, 0, 0);
+            }
+            else
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetRow(button, 0);
+                Grid.SetColumn(button, 1);
+                button.HorizontalAlignment = HorizontalAlignment.Right;
+                button.Margin = new Thickness(0);
+            }
+        }
+
+        private void DashboardRefresh_Click(object sender, RoutedEventArgs e) => RefreshDashboard();
+
+        private void DashboardOpenLogs_Click(object sender, RoutedEventArgs e)
+        {
+            NavView.SelectedItem = NavLogs;
+            _logWriter?.FlushToUI();
+        }
+
+        private void RefreshDashboard()
+        {
+            if (DashboardStreamStatus == null) return;
+            _brushRunning ??= new SolidColorBrush(Color.FromArgb(255, 34, 197, 94));
+            _brushStopped ??= new SolidColorBrush(Color.FromArgb(255, 225, 29, 72));
+
+            bool ffmpegRunning = mediaServer?.IsFfmpegRunning == true;
+            bool mtxRunning = mediaServer?.IsMediaMtxRunning == true;
+            DashboardStreamStatus.Text = isTransmitting ? "Transmitindo" : "Parada";
+            DashboardStreamDot.Fill = isTransmitting ? _brushRunning : _brushStopped;
+            DashboardFfmpegStatus.Text = ffmpegRunning ? "Ativo" : "Parado";
+            if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = ffmpegRunning ? _brushRunning : _brushStopped;
+            DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
+            if (DashboardMtxDot != null) DashboardMtxDot.Fill = mtxRunning ? _brushRunning : _brushStopped;
+            bool scheduleEnabled = chkSchedule?.IsOn == true;
+            DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
+            DashboardScheduleDetails.Text = scheduleEnabled
+                ? "Janela diária: " + ScheduleStartText + " até " + ScheduleEndText + ". O watchdog controla a transmissão conforme o horário."
+                : "A transmissão é controlada manualmente.";
+            DashboardLastUpdated.Text = "Última atualização: " + DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
+            try
+            {
+                string path = Path.Combine(MonitorHelper.AppDir, "crash.log");
+                if (!File.Exists(path)) { DashboardCriticalEvents.Text = "Nenhuma exceção registrada."; return; }
+                var lines = File.ReadAllLines(path);
+                int start = Math.Max(0, lines.Length - 14);
+                var recent = new StringBuilder();
+                for (int i = start; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    if (string.IsNullOrWhiteSpace(line) || line.StartsWith("------------------------------------------------------------------------")) continue;
+                    // ProcessExit is recorded for diagnostics but is not itself a crash.
+                    if (line.Contains("[ProcessExit]"))
+                    {
+                        if (i + 1 < lines.Length) i++;
+                        continue;
+                    }
+                    recent.AppendLine(line);
+                }
+                DashboardCriticalEvents.Text = recent.Length == 0 ? "Nenhuma exceção registrada." : recent.ToString().Trim();
+            }
+            catch (Exception ex) { DashboardCriticalEvents.Text = "Falha ao ler crash.log: " + ex.Message; }
+        }
         private void LnkRepo_Click(object sender, RoutedEventArgs e)
         {
             try
@@ -1063,6 +1277,7 @@ namespace ScreenToRTSP
                 // Tooltip do ícone na bandeja do sistema
                 trayIcon?.SetTooltip($"{baseTitle} - {stoppedStatus}");
             }
+            RefreshDashboard();
         }
 
         private void BtnStart_Click(object sender, EventArgs e)
@@ -1117,6 +1332,19 @@ namespace ScreenToRTSP
 
         private void WatchdogTimer_Tick(DispatcherQueueTimer sender, object args)
         {
+            try
+            {
+                WatchdogTimerTickCore();
+                RefreshDashboard();
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.Write("WatchdogTimer.Tick", ex);
+            }
+        }
+
+        private void WatchdogTimerTickCore()
+        {
             if (chkSchedule.IsOn)
             {
                 TimeSpan start = tpScheduleStart.Time;
@@ -1151,7 +1379,10 @@ namespace ScreenToRTSP
                     if (mtxDied) mediaServer.LaunchMediaMtx(cfg);
                     if (ffmpegDied) mediaServer.LaunchFFmpeg(cfg);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    CrashLogger.Write("Watchdog.RestartProcesses", ex);
+                }
             }
         }
 
@@ -1203,6 +1434,19 @@ namespace ScreenToRTSP
                 this.Activate();
             }
             catch { }
+        }
+
+        private async Task RunBackgroundUpdateCheckSafeAsync()
+        {
+            try
+            {
+                await RunBackgroundUpdateCheck();
+            }
+            catch (Exception ex)
+            {
+                // Update checks are optional background work and must never terminate the app.
+                CrashLogger.Write("BackgroundUpdateCheck", ex);
+            }
         }
 
         public async Task RunBackgroundUpdateCheck()
@@ -1292,8 +1536,9 @@ namespace ScreenToRTSP
                     currentLanUrl = $"rtsp://{auth}{localIp}:{txtPort.Text}/{streamName}";
                     currentLanLowUrl = $"rtsp://{auth}{localIp}:{txtPort.Text}/{streamName}_low";
 
-                    labelText += $"Principal: {currentLanUrl}";
-                    if (chkDualStream.IsOn) labelText += $"\nLeve:      {currentLanLowUrl}";
+                    labelText = $"Principal: {currentLanUrl}";
+                    if (lblUrlLow != null) lblUrlLow.Text = $"Leve:      {currentLanLowUrl}";
+                    if (DashboardSecondaryLinkGrid != null) DashboardSecondaryLinkGrid.Visibility = chkDualStream.IsOn ? Visibility.Visible : Visibility.Collapsed;
 
                     btnCopyLan.Visibility = Visibility.Visible;
                     btnCopyLocal.Visibility = chkDualStream.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -1301,6 +1546,8 @@ namespace ScreenToRTSP
                 else
                 {
                     labelText = LanguageManager.Get("StatusWaitingLinks");
+                    if (lblUrlLow != null) lblUrlLow.Text = "";
+                    if (DashboardSecondaryLinkGrid != null) DashboardSecondaryLinkGrid.Visibility = Visibility.Collapsed;
                     btnCopyLan.Visibility = Visibility.Collapsed;
                     btnCopyLocal.Visibility = Visibility.Collapsed;
                 }
@@ -1318,6 +1565,7 @@ namespace ScreenToRTSP
                 }
 
                 lblUrl.Text = labelText.TrimEnd('\n');
+                RefreshDashboard();
             });
         }
     }

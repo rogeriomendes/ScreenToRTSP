@@ -14,8 +14,8 @@ echo [2/3] Compilando o projeto WinUI 3 em arquivo unico (Release)...
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
 
 echo [3/3] Movendo o executavel pronto para a pasta 'build'...
-if exist build rmdir /S /Q build
-mkdir build
+@REM if exist build rmdir /S /Q build
+@REM mkdir build
 copy /Y "bin\Release\net10.0-windows10.0.22621.0\win-x64\publish\ScreenToRTSP.exe" "build\ScreenToRTSP.exe" >nul
 
 echo.
