@@ -81,7 +81,7 @@
             IsSettingsVisible="False"
             IsPaneToggleButtonVisible="False"
             IsPaneOpen="True"
-            PaneDisplayMode="Left"
+            PaneDisplayMode="Auto"
             OpenPaneLength="224"
             CompactModeThresholdWidth="720"
             ExpandedModeThresholdWidth="980"
