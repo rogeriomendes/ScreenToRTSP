@@ -83,7 +83,7 @@
             IsPaneOpen="True"
             PaneDisplayMode="Auto"
             OpenPaneLength="224"
-            CompactModeThresholdWidth="720"
+            CompactModeThresholdWidth="0"
             ExpandedModeThresholdWidth="980"
             SelectionChanged="NavView_SelectionChanged">
 

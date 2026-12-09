@@ -210,6 +210,8 @@ namespace ScreenToRTSP
                 {
                     presenter.IsMaximizable = true;
                     presenter.IsResizable = true;
+                    presenter.PreferredMinimumWidth = Math.Min(520, Math.Max(320, workWidth - 48));
+                    presenter.PreferredMinimumHeight = Math.Min(540, Math.Max(320, workHeight - 48));
                 }
 
                 string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "icon.ico");
