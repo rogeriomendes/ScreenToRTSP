@@ -134,8 +134,8 @@
                 Padding="24,14,24,16">
                 <Grid>
                     <ScrollViewer x:Name="PageDashboard" Visibility="Visible" VerticalScrollBarVisibility="Auto" SizeChanged="PageDashboard_SizeChanged">
-                        <StackPanel Spacing="8" Padding="0,0,0,12">
-                            <Grid x:Name="DashboardHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" Margin="0,0,0,4">
+                        <StackPanel Spacing="10" Padding="0,0,12,12">
+                            <Grid x:Name="DashboardHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,4">
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
                                     <TextBlock Text="Visão geral" Style="{StaticResource TitleTextBlockStyle}" />
                                     <TextBlock Text="Monitoramento do serviço de transmissão" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
@@ -151,55 +151,74 @@
                             <!-- Primary transmission controls are intentionally first and full width. -->
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                    BorderThickness="1" CornerRadius="8" Padding="16">
-                                <StackPanel Spacing="12">
-                                    <Grid x:Name="DashboardControlsHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="10">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
-                                            <FontIcon Grid.Column="0" Glyph="&#xE93E;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                                <TextBlock Text="Controles da transmissão" FontWeight="SemiBold" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#E11D48" VerticalAlignment="Center" />
-                                                    <TextBlock x:Name="lblStatus" Text="Status: Aguardando" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </Grid>
-                                        <Button x:Name="btnStart" Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
-                                                MinWidth="195" Height="44" CornerRadius="22" FontWeight="SemiBold" FontSize="14"
-                                                VerticalAlignment="Center">
+                                    BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
+                                <Grid x:Name="DashboardControlsHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
+                                        <FontIcon Grid.Column="0" Glyph="&#xE93E;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                            <TextBlock Text="Controles da transmissão" FontWeight="SemiBold" />
                                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <FontIcon x:Name="IconBtnStart" Glyph="&#xE768;" FontSize="14" />
-                                                <TextBlock x:Name="LblBtnStart" Text="Iniciar Transmissão" />
+                                                <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#E11D48" VerticalAlignment="Center" />
+                                                <TextBlock x:Name="lblStatus" Text="Status: Aguardando" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
                                             </StackPanel>
-                                        </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Button x:Name="btnStart" Grid.Column="1" Style="{StaticResource AccentButtonStyle}"
+                                            MinWidth="195" Height="44" CornerRadius="22" FontWeight="SemiBold" FontSize="14"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <FontIcon x:Name="IconBtnStart" Glyph="&#xE768;" FontSize="14" />
+                                            <TextBlock x:Name="LblBtnStart" Text="Iniciar Transmissão" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <FontIcon Grid.Column="0" Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="Links da transmissão" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     </Grid>
                                     <Border Background="{ThemeResource ControlFillColorTertiaryBrush}"
                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1" CornerRadius="6" Padding="12,10">
-                                        <TextBlock x:Name="lblUrl" Text="Os links da câmera aparecerão aqui."
-                                                   FontSize="12" LineHeight="18" FontFamily="Cascadia Mono, Consolas"
-                                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                   IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+                                            BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="12,10">
+                                        <StackPanel Spacing="8">
+                                            <Grid x:Name="DashboardPrimaryLinkGrid" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <TextBlock x:Name="lblUrl" Grid.Column="0" Text="Os links da câmera aparecerão aqui."
+                                                           FontSize="12" LineHeight="18" FontFamily="Cascadia Mono, Consolas"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                           IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                                <Button x:Name="btnCopyLan" Grid.Column="1" Visibility="Collapsed" Height="32" Padding="12,0" FontSize="12" CornerRadius="16" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <FontIcon Glyph="&#xE8C8;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                        <TextBlock x:Name="LblBtnCopyLan" Text="Principal" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                            <Grid x:Name="DashboardSecondaryLinkGrid" Visibility="Collapsed" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <TextBlock x:Name="lblUrlLow" Grid.Column="0" Text=""
+                                                           FontSize="12" LineHeight="18" FontFamily="Cascadia Mono, Consolas"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                           IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" />
+                                                <Button x:Name="btnCopyLocal" Grid.Column="1" Visibility="Collapsed" Height="32" Padding="12,0" FontSize="12" CornerRadius="16" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <FontIcon Glyph="&#xE8C8;" FontSize="12" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                        <TextBlock x:Name="LblBtnCopyLocal" Text="Leve" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </Grid>
+                                        </StackPanel>
                                     </Border>
-                                    <StackPanel x:Name="DashboardCopyButtonsPanel" Orientation="Horizontal" Spacing="8">
-                                        <Button x:Name="btnCopyLan" Visibility="Collapsed" Height="36" Padding="14,0" FontSize="13" CornerRadius="18">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                                <TextBlock x:Name="LblBtnCopyLan" Text="Principal" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="btnCopyLocal" Visibility="Collapsed" Height="36" Padding="14,0" FontSize="13" CornerRadius="18">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                                <TextBlock x:Name="LblBtnCopyLocal" Text="Leve" />
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
                                 </StackPanel>
                             </Border>
 
-                            <Grid x:Name="DashboardStatusGrid" ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="8">
-                                <Border x:Name="CardStatusStream" Grid.Row="0" Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                            <Grid x:Name="DashboardStatusGrid" ColumnDefinitions="*,*,*" ColumnSpacing="10" RowSpacing="10">
+                                <Border x:Name="CardStatusStream" Grid.Row="0" Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
                                     <StackPanel Spacing="6">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="TRANSMISSÃO" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
@@ -212,7 +231,7 @@
                                         <TextBlock Text="Estado atual" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="CardStatusFfmpeg" Grid.Row="0" Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                                <Border x:Name="CardStatusFfmpeg" Grid.Row="0" Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
                                     <StackPanel Spacing="6">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="FFMPEG" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
@@ -225,7 +244,7 @@
                                         <TextBlock Text="Codificador de vídeo" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="CardStatusMtx" Grid.Row="0" Grid.Column="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16,14">
+                                <Border x:Name="CardStatusMtx" Grid.Row="0" Grid.Column="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
                                     <StackPanel Spacing="6">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="MEDIAMTX" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
@@ -240,7 +259,7 @@
                                 </Border>
                             </Grid>
 
-                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                         <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
@@ -252,7 +271,7 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16">
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
                                 <StackPanel Spacing="10">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                         <FontIcon Grid.Column="0" Glyph="&#xE756;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
@@ -263,7 +282,7 @@
                                     </Grid>
                                     <Border Background="{ThemeResource ControlFillColorTertiaryBrush}"
                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                                            BorderThickness="1" CornerRadius="6" Padding="12,10">
+                                            BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="12,10">
                                         <TextBlock x:Name="DashboardCriticalEvents" Text="Nenhuma exceção registrada." TextWrapping="Wrap"
                                                    IsTextSelectionEnabled="True"
                                                    FontFamily="Cascadia Mono, Consolas" FontSize="12"

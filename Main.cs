@@ -737,6 +737,11 @@ namespace ScreenToRTSP
             }
         }
 
+        private bool? _isDashboardCompactHeader;
+        private bool? _isDashboardCompactControls;
+        private bool? _isDashboardCompactLinks;
+        private bool? _isDashboardSingleColumn;
+
         private void PageDashboard_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             double width = e.NewSize.Width;
@@ -745,51 +750,134 @@ namespace ScreenToRTSP
             if (DashboardHeaderGrid != null && BtnDashboardRefresh != null)
             {
                 bool compactHeader = width < 460;
-                Grid.SetRow(BtnDashboardRefresh, compactHeader ? 1 : 0);
-                Grid.SetColumn(BtnDashboardRefresh, compactHeader ? 0 : 1);
-                BtnDashboardRefresh.HorizontalAlignment = compactHeader ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                BtnDashboardRefresh.Margin = compactHeader ? new Thickness(0, 8, 0, 0) : new Thickness(0);
+                if (_isDashboardCompactHeader != compactHeader)
+                {
+                    _isDashboardCompactHeader = compactHeader;
+                    DashboardHeaderGrid.ColumnDefinitions.Clear();
+                    DashboardHeaderGrid.RowDefinitions.Clear();
+                    if (compactHeader)
+                    {
+                        DashboardHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(BtnDashboardRefresh, 1);
+                        Grid.SetColumn(BtnDashboardRefresh, 0);
+                        BtnDashboardRefresh.HorizontalAlignment = HorizontalAlignment.Left;
+                        BtnDashboardRefresh.Margin = new Thickness(0, 8, 0, 0);
+                    }
+                    else
+                    {
+                        DashboardHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        Grid.SetRow(BtnDashboardRefresh, 0);
+                        Grid.SetColumn(BtnDashboardRefresh, 1);
+                        BtnDashboardRefresh.HorizontalAlignment = HorizontalAlignment.Right;
+                        BtnDashboardRefresh.Margin = new Thickness(0);
+                    }
+                }
             }
 
             if (DashboardControlsHeaderGrid != null && btnStart != null)
             {
                 bool compactControls = width < 540;
-                Grid.SetRow(btnStart, compactControls ? 1 : 0);
-                Grid.SetColumn(btnStart, compactControls ? 0 : 1);
-                btnStart.HorizontalAlignment = compactControls ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+                if (_isDashboardCompactControls != compactControls)
+                {
+                    _isDashboardCompactControls = compactControls;
+                    DashboardControlsHeaderGrid.ColumnDefinitions.Clear();
+                    DashboardControlsHeaderGrid.RowDefinitions.Clear();
+                    if (compactControls)
+                    {
+                        DashboardControlsHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardControlsHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardControlsHeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(btnStart, 1);
+                        Grid.SetColumn(btnStart, 0);
+                        btnStart.HorizontalAlignment = HorizontalAlignment.Stretch;
+                        btnStart.Margin = new Thickness(0, 10, 0, 0);
+                    }
+                    else
+                    {
+                        DashboardControlsHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardControlsHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        Grid.SetRow(btnStart, 0);
+                        Grid.SetColumn(btnStart, 1);
+                        btnStart.HorizontalAlignment = HorizontalAlignment.Right;
+                        btnStart.Margin = new Thickness(0);
+                    }
+                }
             }
 
-            if (DashboardCopyButtonsPanel != null)
+            if (DashboardPrimaryLinkGrid != null && DashboardSecondaryLinkGrid != null && btnCopyLan != null && btnCopyLocal != null)
             {
-                DashboardCopyButtonsPanel.Orientation = width < 460 ? Orientation.Vertical : Orientation.Horizontal;
+                bool compactLinks = width < 560;
+                if (_isDashboardCompactLinks != compactLinks)
+                {
+                    _isDashboardCompactLinks = compactLinks;
+                    ApplyCompactLinkRowLayout(DashboardPrimaryLinkGrid, btnCopyLan, compactLinks);
+                    ApplyCompactLinkRowLayout(DashboardSecondaryLinkGrid, btnCopyLocal, compactLinks);
+                }
             }
 
             if (DashboardStatusGrid != null && CardStatusStream != null && CardStatusFfmpeg != null && CardStatusMtx != null)
             {
                 bool singleColumn = width < 620;
-                DashboardStatusGrid.ColumnDefinitions.Clear();
-                if (singleColumn)
+                if (_isDashboardSingleColumn != singleColumn)
                 {
-                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    Grid.SetRow(CardStatusStream, 0);
-                    Grid.SetColumn(CardStatusStream, 0);
-                    Grid.SetRow(CardStatusFfmpeg, 1);
-                    Grid.SetColumn(CardStatusFfmpeg, 0);
-                    Grid.SetRow(CardStatusMtx, 2);
-                    Grid.SetColumn(CardStatusMtx, 0);
+                    _isDashboardSingleColumn = singleColumn;
+                    DashboardStatusGrid.ColumnDefinitions.Clear();
+                    DashboardStatusGrid.RowDefinitions.Clear();
+                    if (singleColumn)
+                    {
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(CardStatusStream, 0);
+                        Grid.SetColumn(CardStatusStream, 0);
+                        Grid.SetRow(CardStatusFfmpeg, 1);
+                        Grid.SetColumn(CardStatusFfmpeg, 0);
+                        Grid.SetRow(CardStatusMtx, 2);
+                        Grid.SetColumn(CardStatusMtx, 0);
+                    }
+                    else
+                    {
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        DashboardStatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        Grid.SetRow(CardStatusStream, 0);
+                        Grid.SetColumn(CardStatusStream, 0);
+                        Grid.SetRow(CardStatusFfmpeg, 0);
+                        Grid.SetColumn(CardStatusFfmpeg, 1);
+                        Grid.SetRow(CardStatusMtx, 0);
+                        Grid.SetColumn(CardStatusMtx, 2);
+                    }
                 }
-                else
-                {
-                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    DashboardStatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                    Grid.SetRow(CardStatusStream, 0);
-                    Grid.SetColumn(CardStatusStream, 0);
-                    Grid.SetRow(CardStatusFfmpeg, 0);
-                    Grid.SetColumn(CardStatusFfmpeg, 1);
-                    Grid.SetRow(CardStatusMtx, 0);
-                    Grid.SetColumn(CardStatusMtx, 2);
-                }
+            }
+        }
+
+        private static void ApplyCompactLinkRowLayout(Grid grid, Button button, bool compact)
+        {
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            if (compact)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetRow(button, 1);
+                Grid.SetColumn(button, 0);
+                button.HorizontalAlignment = HorizontalAlignment.Left;
+                button.Margin = new Thickness(0, 6, 0, 0);
+            }
+            else
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetRow(button, 0);
+                Grid.SetColumn(button, 1);
+                button.HorizontalAlignment = HorizontalAlignment.Right;
+                button.Margin = new Thickness(0);
             }
         }
 
@@ -1446,8 +1534,9 @@ namespace ScreenToRTSP
                     currentLanUrl = $"rtsp://{auth}{localIp}:{txtPort.Text}/{streamName}";
                     currentLanLowUrl = $"rtsp://{auth}{localIp}:{txtPort.Text}/{streamName}_low";
 
-                    labelText += $"Principal: {currentLanUrl}";
-                    if (chkDualStream.IsOn) labelText += $"\nLeve:      {currentLanLowUrl}";
+                    labelText = $"Principal: {currentLanUrl}";
+                    if (lblUrlLow != null) lblUrlLow.Text = $"Leve:      {currentLanLowUrl}";
+                    if (DashboardSecondaryLinkGrid != null) DashboardSecondaryLinkGrid.Visibility = chkDualStream.IsOn ? Visibility.Visible : Visibility.Collapsed;
 
                     btnCopyLan.Visibility = Visibility.Visible;
                     btnCopyLocal.Visibility = chkDualStream.IsOn ? Visibility.Visible : Visibility.Collapsed;
@@ -1455,6 +1544,8 @@ namespace ScreenToRTSP
                 else
                 {
                     labelText = LanguageManager.Get("StatusWaitingLinks");
+                    if (lblUrlLow != null) lblUrlLow.Text = "";
+                    if (DashboardSecondaryLinkGrid != null) DashboardSecondaryLinkGrid.Visibility = Visibility.Collapsed;
                     btnCopyLan.Visibility = Visibility.Collapsed;
                     btnCopyLocal.Visibility = Visibility.Collapsed;
                 }
