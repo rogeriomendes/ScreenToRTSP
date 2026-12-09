@@ -202,8 +202,8 @@ namespace ScreenToRTSP
                 int workHeight = displayArea?.WorkArea.Height ?? 800;
                 // AppWindow dimensions are physical pixels. Keep margins for taskbar/title bar
                 // and clamp the initial size to the actual work area on small/DPI-scaled screens.
-                int winWidth = Math.Min(1060, Math.Max(640, workWidth - 48));
-                int winHeight = Math.Min(800, Math.Max(480, workHeight - 48));
+                int winWidth = Math.Min(1060, Math.Max(320, workWidth - 48));
+                int winHeight = Math.Min(800, Math.Max(320, workHeight - 48));
                 _appWindow.Resize(new SizeInt32(winWidth, winHeight));
 
                 if (_appWindow.Presenter is OverlappedPresenter presenter)
