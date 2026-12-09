@@ -177,6 +177,7 @@
                             TextWrapping="Wrap"
                             VerticalAlignment="Center" />
                     </Grid>
+                </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <Button x:Name="btnCopyLan" Visibility="Collapsed" Height="42" Padding="14,0" FontSize="13" CornerRadius="21">
                         <StackPanel Orientation="Horizontal" Spacing="6"><FontIcon Glyph="&#xE8C8;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" /><TextBlock x:Name="LblBtnCopyLan" Text="Principal" /></StackPanel>
