@@ -17,12 +17,9 @@ namespace ScreenToRTSP
             this.InitializeComponent();
             this.UnhandledException += (sender, e) =>
             {
-                try
-                {
-                    string p = Path.Combine(MonitorHelper.AppDir, "crash.log");
-                    File.WriteAllText(p, e.Exception?.ToString() + "\r\nMessage: " + e.Message);
-                }
-                catch { }
+                CrashLogger.Write("WinUI.UnhandledException", e.Exception, e.Message);
+                // Do not mark arbitrary UI exceptions as handled: continuing after an
+                // unknown dispatcher failure can leave the application in an unsafe state.
             };
         }
 
