@@ -136,8 +136,15 @@ namespace ScreenToRTSP
 
             _ = Task.Run(async () =>
             {
-                await DependencyManager.WarmupVersionCacheAsync();
-                DispatcherQueue.TryEnqueue(RefreshAboutVersionLabels);
+                try
+                {
+                    await DependencyManager.WarmupVersionCacheAsync();
+                    DispatcherQueue.TryEnqueue(RefreshAboutVersionLabels);
+                }
+                catch (Exception ex)
+                {
+                    CrashLogger.Write("DependencyManager.WarmupVersionCacheAsync", ex);
+                }
             });
 
             bool startMinimized = startupArgs != null && Array.IndexOf(startupArgs, "--minimized") >= 0;
@@ -152,7 +159,7 @@ namespace ScreenToRTSP
                 StartClick();
             }
 
-            _ = RunBackgroundUpdateCheck();
+            _ = RunBackgroundUpdateCheckSafeAsync();
         }
 
         public async Task<bool> RunDependencyDownloadWithOverlayAsync(bool force = false)
@@ -190,14 +197,19 @@ namespace ScreenToRTSP
                 Microsoft.UI.WindowId windowId = Win32Interop.GetWindowIdFromWindow(_hwnd);
                 _appWindow = AppWindow.GetFromWindowId(windowId);
 
-                const int winWidth = 1060;
-                const int winHeight = 800;
+                var displayArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
+                int workWidth = displayArea?.WorkArea.Width ?? 1280;
+                int workHeight = displayArea?.WorkArea.Height ?? 800;
+                // AppWindow dimensions are physical pixels. Keep margins for taskbar/title bar
+                // and clamp the initial size to the actual work area on small/DPI-scaled screens.
+                int winWidth = Math.Min(1060, Math.Max(640, workWidth - 48));
+                int winHeight = Math.Min(800, Math.Max(480, workHeight - 48));
                 _appWindow.Resize(new SizeInt32(winWidth, winHeight));
 
                 if (_appWindow.Presenter is OverlappedPresenter presenter)
                 {
-                    presenter.IsMaximizable = false;
-                    presenter.IsResizable = false;
+                    presenter.IsMaximizable = true;
+                    presenter.IsResizable = true;
                 }
 
                 string icoPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "assets", "icon.ico");
@@ -206,12 +218,11 @@ namespace ScreenToRTSP
                     _appWindow.SetIcon(icoPath);
                 }
 
-                var displayArea = DisplayArea.GetFromWindowId(windowId, DisplayAreaFallback.Primary);
                 if (displayArea != null)
                 {
-                    int x = (displayArea.WorkArea.Width - winWidth) / 2;
-                    int y = (displayArea.WorkArea.Height - winHeight) / 2;
-                    _appWindow.Move(new PointInt32(Math.Max(0, x), Math.Max(0, y)));
+                    int x = displayArea.WorkArea.X + Math.Max(0, (displayArea.WorkArea.Width - winWidth) / 2);
+                    int y = displayArea.WorkArea.Y + Math.Max(0, (displayArea.WorkArea.Height - winHeight) / 2);
+                    _appWindow.Move(new PointInt32(x, y));
                 }
 
                 this.ExtendsContentIntoTitleBar = true;
@@ -623,7 +634,7 @@ namespace ScreenToRTSP
 
             var updateTimer = DispatcherQueue.CreateTimer();
             updateTimer.Interval = TimeSpan.FromHours(24);
-            updateTimer.Tick += async (s, e) => await RunBackgroundUpdateCheck();
+            updateTimer.Tick += async (s, e) => await RunBackgroundUpdateCheckSafeAsync();
             updateTimer.Start();
 
             autoSaveTimer = DispatcherQueue.CreateTimer();
@@ -1117,6 +1128,18 @@ namespace ScreenToRTSP
 
         private void WatchdogTimer_Tick(DispatcherQueueTimer sender, object args)
         {
+            try
+            {
+                WatchdogTimerTickCore();
+            }
+            catch (Exception ex)
+            {
+                CrashLogger.Write("WatchdogTimer.Tick", ex);
+            }
+        }
+
+        private void WatchdogTimerTickCore()
+        {
             if (chkSchedule.IsOn)
             {
                 TimeSpan start = tpScheduleStart.Time;
@@ -1151,7 +1174,10 @@ namespace ScreenToRTSP
                     if (mtxDied) mediaServer.LaunchMediaMtx(cfg);
                     if (ffmpegDied) mediaServer.LaunchFFmpeg(cfg);
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    CrashLogger.Write("Watchdog.RestartProcesses", ex);
+                }
             }
         }
 
@@ -1203,6 +1229,19 @@ namespace ScreenToRTSP
                 this.Activate();
             }
             catch { }
+        }
+
+        private async Task RunBackgroundUpdateCheckSafeAsync()
+        {
+            try
+            {
+                await RunBackgroundUpdateCheck();
+            }
+            catch (Exception ex)
+            {
+                // Update checks are optional background work and must never terminate the app.
+                CrashLogger.Write("BackgroundUpdateCheck", ex);
+            }
         }
 
         public async Task RunBackgroundUpdateCheck()
