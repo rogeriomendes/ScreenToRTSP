@@ -770,6 +770,12 @@ namespace ScreenToRTSP
                 {
                     string line = lines[i];
                     if (string.IsNullOrWhiteSpace(line) || line.StartsWith("------------------------------------------------------------------------")) continue;
+                    // ProcessExit is recorded for diagnostics but is not itself a crash.
+                    if (line.Contains("[ProcessExit]"))
+                    {
+                        if (i + 1 < lines.Length) i++;
+                        continue;
+                    }
                     recent.AppendLine(line);
                 }
                 DashboardCriticalEvents.Text = recent.Length == 0 ? "Nenhuma exceção registrada." : recent.ToString().Trim();
@@ -1177,6 +1183,7 @@ namespace ScreenToRTSP
             try
             {
                 WatchdogTimerTickCore();
+                RefreshDashboard();
             }
             catch (Exception ex)
             {
