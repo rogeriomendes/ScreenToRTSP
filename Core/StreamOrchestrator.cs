@@ -5,10 +5,11 @@ namespace ScreenToRTSP.Core
     /// <summary>
     /// Coordinates MediaMTX and FFmpeg lifecycle without owning UI or schedule concerns.
     /// </summary>
-    public sealed class StreamOrchestrator
+    public sealed class StreamOrchestrator : IDisposable
     {
         private readonly MediaServer _mediaServer;
         private readonly object _sync = new object();
+        private bool _disposed;
 
         public StreamOrchestrator(MediaServer mediaServer)
         {
@@ -21,6 +22,7 @@ namespace ScreenToRTSP.Core
 
             lock (_sync)
             {
+                ThrowIfDisposed();
                 _mediaServer.GenerateMediaMtxConfig(config);
                 _mediaServer.LaunchMediaMtx(config);
                 _mediaServer.LaunchFFmpeg(config);
@@ -31,6 +33,7 @@ namespace ScreenToRTSP.Core
         {
             lock (_sync)
             {
+                if (_disposed) return;
                 _mediaServer.StopProcesses();
             }
         }
@@ -42,9 +45,25 @@ namespace ScreenToRTSP.Core
 
             lock (_sync)
             {
+                ThrowIfDisposed();
                 if (mediaMtxExited) _mediaServer.LaunchMediaMtx(config);
                 if (ffmpegExited) _mediaServer.LaunchFFmpeg(config);
             }
+        }
+
+        public void Dispose()
+        {
+            lock (_sync)
+            {
+                if (_disposed) return;
+                _mediaServer.Dispose();
+                _disposed = true;
+            }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(StreamOrchestrator));
         }
     }
 }
