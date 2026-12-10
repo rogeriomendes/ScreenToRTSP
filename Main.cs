@@ -30,6 +30,8 @@ namespace ScreenToRTSP
         internal DispatcherQueueTimer autoSaveTimer;
         internal DispatcherQueueTimer saveStatusTimer;
         internal DispatcherQueueTimer portTypingTimer;
+        internal DispatcherQueueTimer rtspHealthTimer;
+        private bool rtspCheckInProgress;
 
         internal volatile bool isTransmitting = false;
         internal bool isForceClosing = false;
@@ -637,6 +639,28 @@ namespace ScreenToRTSP
             watchdogTimer = DispatcherQueue.CreateTimer();
             watchdogTimer.Interval = TimeSpan.FromSeconds(5);
             watchdogTimer.Tick += WatchdogTimer_Tick;
+            
+            rtspHealthTimer = DispatcherQueue.CreateTimer();
+            rtspHealthTimer.Interval = TimeSpan.FromSeconds(3);
+            rtspHealthTimer.Tick += async (s, e) =>
+            {
+                if (rtspCheckInProgress || mediaServer == null) return;
+                rtspCheckInProgress = true;
+                try
+                {
+                    await mediaServer.CheckRtspHealthAsync(GetStreamConfig(), isTransmitting);
+                    RefreshDashboard();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("[RTSP-HEALTH] Falha ao atualizar monitoramento: " + ex.Message);
+                }
+                finally
+                {
+                    rtspCheckInProgress = false;
+                }
+            };
+            rtspHealthTimer.Start();
 
             var updateTimer = DispatcherQueue.CreateTimer();
             updateTimer.Interval = TimeSpan.FromHours(24);
@@ -945,6 +969,34 @@ namespace ScreenToRTSP
                     $"Tempo ativo: {uptime}\nReinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" +
                     (mtxHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {mtxHealth.LastFailure}");
             }
+            var rtspHealth = mediaServer?.RtspHealth;
+            if (DashboardRtspDiagnostics != null)
+            {
+                if (!isTransmitting)
+                {
+                    DashboardRtspDiagnostics.Text = "Principal: Parado" + (chkDualStream.IsOn ? "\nSecundário: Parado" : string.Empty);
+                }
+                else if (rtspHealth == null)
+                {
+                    DashboardRtspDiagnostics.Text = "Aguardando primeira consulta à API local...";
+                }
+                else
+                {
+                    string FormatPath(RtspPathHealth path, string label)
+                    {
+                        if (path == null) return string.Empty;
+                        string readers = path.Available ? $" · Leitores: {path.ReaderCount}" : string.Empty;
+                        string state = path.State == RtspPathState.NoFlow ? "Sem fluxo de dados" : path.StatusText;
+                        return $"{label}: {state}{readers}";
+                    }
+
+                    DashboardRtspDiagnostics.Text =
+                        FormatPath(rtspHealth.Main, "Principal") +
+                        (rtspHealth.Low == null ? string.Empty : "\n" + FormatPath(rtspHealth.Low, "Secundário")) +
+                        (rtspHealth.ApiAvailable ? string.Empty : "\nAPI local: " + (rtspHealth.Error ?? "sem resposta"));
+                }
+            }
+
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
             DashboardScheduleDetails.Text = scheduleEnabled
