@@ -234,6 +234,12 @@ namespace ScreenToRTSP.Core
         private void HandleProcessDiagnostic(StreamProcessKind kind, string line, string prefix)
         {
             if (string.IsNullOrWhiteSpace(line)) return;
+            if (kind == StreamProcessKind.Ffmpeg && FfmpegStatsParser.TryParse(line, out var metrics))
+            {
+                healthTracker.RecordMetrics(metrics);
+                return;
+            }
+
             Console.WriteLine($"[{prefix}] {line}");
             healthTracker.RecordDiagnostic(kind, line);
         }
