@@ -14,6 +14,10 @@ namespace ScreenToRTSP.Core
         private readonly JobObject jobObject = new JobObject();
         private readonly object lifecycleSync = new object();
         private bool disposed;
+        private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
+
+        public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
+        public StreamProcessHealth MediaMtxHealth => healthTracker.GetSnapshot(StreamProcessKind.MediaMtx);
         private string _cachedLocalIp;
         private long _cachedIpTick;
 
@@ -103,11 +107,15 @@ namespace ScreenToRTSP.Core
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardError = true,
-                    RedirectStandardOutput = true
+                    RedirectStandardOutput = true,
+                    EnableRaisingEvents = true
                 };
+                var startedMediaMtx = mediamtxProcess;
+                startedMediaMtx.Exited += (s, e) => HandleProcessExit(startedMediaMtx, StreamProcessKind.MediaMtx);
                 mediamtxProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
                 mediamtxProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
                 mediamtxProcess.Start();
+                healthTracker.MarkStarted(StreamProcessKind.MediaMtx, DateTimeOffset.Now);
                 jobObject.AddProcess(mediamtxProcess);
                 mediamtxProcess.BeginOutputReadLine();
                 mediamtxProcess.BeginErrorReadLine();
@@ -184,11 +192,15 @@ namespace ScreenToRTSP.Core
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true,
-                RedirectStandardOutput = true
+                RedirectStandardOutput = true,
+                EnableRaisingEvents = true
             };
+            var startedFfmpeg = ffmpegProcess;
+            startedFfmpeg.Exited += (s, e) => HandleProcessExit(startedFfmpeg, StreamProcessKind.Ffmpeg);
             ffmpegProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
             ffmpegProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
             ffmpegProcess.Start();
+            healthTracker.MarkStarted(StreamProcessKind.Ffmpeg, DateTimeOffset.Now);
             jobObject.AddProcess(ffmpegProcess);
             ffmpegProcess.BeginOutputReadLine();
             ffmpegProcess.BeginErrorReadLine();
@@ -218,6 +230,29 @@ namespace ScreenToRTSP.Core
                         }
                     }
                 });
+            }
+        }
+
+        private void HandleProcessExit(Process process, StreamProcessKind kind)
+        {
+            try
+            {
+                lock (lifecycleSync)
+                {
+                    bool isCurrent = kind == StreamProcessKind.Ffmpeg
+                        ? ReferenceEquals(ffmpegProcess, process)
+                        : ReferenceEquals(mediamtxProcess, process);
+                    if (!isCurrent) return;
+
+                    int? exitCode = null;
+                    try { exitCode = process.ExitCode; } catch { }
+                    healthTracker.MarkExited(kind, exitCode, expected: false, DateTimeOffset.Now);
+                    Console.WriteLine($"[HEALTH] {kind} encerrou inesperadamente. Código: {exitCode?.ToString() ?? "desconhecido"}.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[HEALTH] Falha ao registrar encerramento de {kind}: {ex.Message}");
             }
         }
 
