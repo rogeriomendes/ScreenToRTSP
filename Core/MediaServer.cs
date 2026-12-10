@@ -252,7 +252,7 @@ namespace ScreenToRTSP.Core
 
                     int? exitCode = null;
                     try { exitCode = process.ExitCode; } catch { }
-                    healthTracker.MarkExited(kind, exitCode, expected: false, DateTimeOffset.Now);
+                    healthTracker.MarkExited(kind, exitCode, expected: false, exitedAt: DateTimeOffset.Now);
                     Console.WriteLine($"[HEALTH] {kind} encerrou inesperadamente. Código: {exitCode?.ToString() ?? "desconhecido"}.");
                 }
             }
@@ -271,7 +271,14 @@ namespace ScreenToRTSP.Core
                 if (ff != null)
                 {
                     expectedExits.Add(ff);
-                    try { if (!ff.HasExited) ff.Kill(); } catch { }
+                    try
+                    {
+                        bool alreadyExited = ff.HasExited;
+                        healthTracker.MarkExited(StreamProcessKind.Ffmpeg, alreadyExited ? ff.ExitCode : (int?)null,
+                            expected: !alreadyExited, exitedAt: DateTimeOffset.Now);
+                        if (!alreadyExited) ff.Kill();
+                    }
+                    catch { }
                     try { ff.Dispose(); } catch { }
                 }
 
@@ -280,7 +287,14 @@ namespace ScreenToRTSP.Core
                 if (mtx != null)
                 {
                     expectedExits.Add(mtx);
-                    try { if (!mtx.HasExited) mtx.Kill(); } catch { }
+                    try
+                    {
+                        bool alreadyExited = mtx.HasExited;
+                        healthTracker.MarkExited(StreamProcessKind.MediaMtx, alreadyExited ? mtx.ExitCode : (int?)null,
+                            expected: !alreadyExited, exitedAt: DateTimeOffset.Now);
+                        if (!alreadyExited) mtx.Kill();
+                    }
+                    catch { }
                     try { mtx.Dispose(); } catch { }
                 }
             }
