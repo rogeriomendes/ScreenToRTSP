@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Threading;
 
 namespace ScreenToRTSP.Core
 {
@@ -226,21 +225,21 @@ namespace ScreenToRTSP.Core
         {
             lock (lifecycleSync)
             {
-            var ff = ffmpegProcess;
-            ffmpegProcess = null;
-            if (ff != null)
-            {
-                try { if (!ff.HasExited) ff.Kill(); } catch { }
-                try { ff.Dispose(); } catch { }
-            }
+                var ff = ffmpegProcess;
+                ffmpegProcess = null;
+                if (ff != null)
+                {
+                    try { if (!ff.HasExited) ff.Kill(); } catch { }
+                    try { ff.Dispose(); } catch { }
+                }
 
-            var mtx = mediamtxProcess;
-            mediamtxProcess = null;
-            if (mtx != null)
-            {
-                try { if (!mtx.HasExited) mtx.Kill(); } catch { }
-                try { mtx.Dispose(); } catch { }
-            }
+                var mtx = mediamtxProcess;
+                mediamtxProcess = null;
+                if (mtx != null)
+                {
+                    try { if (!mtx.HasExited) mtx.Kill(); } catch { }
+                    try { mtx.Dispose(); } catch { }
+                }
             }
         }
 
