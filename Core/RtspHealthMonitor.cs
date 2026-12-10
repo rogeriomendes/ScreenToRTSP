@@ -188,8 +188,15 @@ namespace ScreenToRTSP.Core
         private static bool ReadBool(JsonElement element, string property) =>
             element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True;
 
-        private static ulong ReadUInt64(JsonElement element, string property) =>
-            element.TryGetProperty(property, out var value) && value.TryGetUInt64(out var number) ? number : 0;
+        private static ulong ReadUInt64(JsonElement element, string property)
+        {
+            if (element.TryGetProperty(property, out var value) && value.TryGetUInt64(out var number))
+                return number;
+            // MediaMTX versions before inboundBytes exposed the same counter as bytesReceived.
+            if (property == "inboundBytes" && element.TryGetProperty("bytesReceived", out var legacy) && legacy.TryGetUInt64(out var legacyNumber))
+                return legacyNumber;
+            return 0;
+        }
 
         private static int ReadInt32(JsonElement element, string property) =>
             element.TryGetProperty(property, out var value) && value.TryGetInt32(out var number) ? number : 0;
