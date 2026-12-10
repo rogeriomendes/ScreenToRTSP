@@ -72,6 +72,7 @@ public sealed class StreamRecoveryPolicyTests
         policy.ObserveHealth(false, now.AddSeconds(20));
 
         Assert.False(policy.ObserveHealth(true, now.AddSeconds(49)));
-        Assert.True(policy.ObserveHealth(true, now.AddSeconds(50)));
+        Assert.False(policy.ObserveHealth(true, now.AddSeconds(79 - 1)));
+        Assert.True(policy.ObserveHealth(true, now.AddSeconds(79)));
     }
 }
