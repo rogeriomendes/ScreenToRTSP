@@ -64,6 +64,7 @@ namespace ScreenToRTSP
         internal WinUITextBoxWriter LogWriter => _logWriter;
         private SolidColorBrush _brushRunning;
         private SolidColorBrush _brushStopped;
+        private SolidColorBrush _brushWarning;
         private Style _defaultBtnStartStyle;
 
         internal string ScheduleStartText
@@ -926,8 +927,32 @@ namespace ScreenToRTSP
 
             bool ffmpegRunning = mediaServer?.IsFfmpegRunning == true;
             bool mtxRunning = mediaServer?.IsMediaMtxRunning == true;
-            DashboardStreamStatus.Text = isTransmitting ? "Transmitindo" : "Parada";
-            DashboardStreamDot.Fill = isTransmitting ? _brushRunning : _brushStopped;
+            var rtspHealth = mediaServer?.RtspHealth;
+            _brushWarning ??= new SolidColorBrush(Color.FromArgb(255, 234, 179, 8));
+            string transmissionStatus = !isTransmitting ? "Parada" : "Inicializando";
+            SolidColorBrush transmissionBrush = !isTransmitting ? _brushStopped : _brushWarning;
+            if (isTransmitting && rtspHealth != null)
+            {
+                if (!rtspHealth.ApiAvailable)
+                    transmissionStatus = "Verificação indisponível";
+                else if (rtspHealth.Main?.State == RtspPathState.NoFlow)
+                {
+                    transmissionStatus = "Sem fluxo";
+                    transmissionBrush = _brushStopped;
+                }
+                else if (rtspHealth.Main?.State == RtspPathState.Available || rtspHealth.Main?.State == RtspPathState.NoReaders)
+                {
+                    transmissionStatus = rtspHealth.Low != null &&
+                        (rtspHealth.Low.State == RtspPathState.Missing || rtspHealth.Low.State == RtspPathState.NoFlow)
+                        ? "Parcial"
+                        : "Transmitindo";
+                    transmissionBrush = transmissionStatus == "Transmitindo" ? _brushRunning : _brushWarning;
+                }
+                else if (rtspHealth.Main?.State == RtspPathState.Missing)
+                    transmissionStatus = "Sem sinal";
+            }
+            DashboardStreamStatus.Text = transmissionStatus;
+            DashboardStreamDot.Fill = transmissionBrush;
             DashboardFfmpegStatus.Text = ffmpegRunning ? "Ativo" : "Parado";
             if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = ffmpegRunning ? _brushRunning : _brushStopped;
             DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
@@ -969,7 +994,6 @@ namespace ScreenToRTSP
                     $"Tempo ativo: {uptime}\nReinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" +
                     (mtxHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {mtxHealth.LastFailure}");
             }
-            var rtspHealth = mediaServer?.RtspHealth;
             if (DashboardRtspDiagnostics != null)
             {
                 if (!isTransmitting)
