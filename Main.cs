@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -29,6 +30,8 @@ namespace ScreenToRTSP
         internal DispatcherQueueTimer autoSaveTimer;
         internal DispatcherQueueTimer saveStatusTimer;
         internal DispatcherQueueTimer portTypingTimer;
+        internal DispatcherQueueTimer rtspHealthTimer;
+        private bool rtspCheckInProgress;
 
         internal volatile bool isTransmitting = false;
         internal bool isForceClosing = false;
@@ -61,6 +64,7 @@ namespace ScreenToRTSP
         internal WinUITextBoxWriter LogWriter => _logWriter;
         private SolidColorBrush _brushRunning;
         private SolidColorBrush _brushStopped;
+        private SolidColorBrush _brushWarning;
         private Style _defaultBtnStartStyle;
 
         internal string ScheduleStartText
@@ -636,6 +640,28 @@ namespace ScreenToRTSP
             watchdogTimer = DispatcherQueue.CreateTimer();
             watchdogTimer.Interval = TimeSpan.FromSeconds(5);
             watchdogTimer.Tick += WatchdogTimer_Tick;
+            
+            rtspHealthTimer = DispatcherQueue.CreateTimer();
+            rtspHealthTimer.Interval = TimeSpan.FromSeconds(3);
+            rtspHealthTimer.Tick += async (s, e) =>
+            {
+                if (rtspCheckInProgress || mediaServer == null) return;
+                rtspCheckInProgress = true;
+                try
+                {
+                    await mediaServer.CheckRtspHealthAsync(GetStreamConfig(), isTransmitting);
+                    RefreshDashboard();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine("[RTSP-HEALTH] Falha ao atualizar monitoramento: " + ex.Message);
+                }
+                finally
+                {
+                    rtspCheckInProgress = false;
+                }
+            };
+            rtspHealthTimer.Start();
 
             var updateTimer = DispatcherQueue.CreateTimer();
             updateTimer.Interval = TimeSpan.FromHours(24);
@@ -901,8 +927,35 @@ namespace ScreenToRTSP
 
             bool ffmpegRunning = mediaServer?.IsFfmpegRunning == true;
             bool mtxRunning = mediaServer?.IsMediaMtxRunning == true;
-            DashboardStreamStatus.Text = isTransmitting ? "Transmitindo" : "Parada";
-            DashboardStreamDot.Fill = isTransmitting ? _brushRunning : _brushStopped;
+            var rtspHealth = mediaServer?.RtspHealth;
+            _brushWarning ??= new SolidColorBrush(Color.FromArgb(255, 234, 179, 8));
+            string transmissionStatus = !isTransmitting ? "Parada" : "Inicializando";
+            SolidColorBrush transmissionBrush = !isTransmitting ? _brushStopped : _brushWarning;
+            if (isTransmitting && rtspHealth != null)
+            {
+                if (!rtspHealth.ApiAvailable)
+                    transmissionStatus = "Verificação indisponível";
+                else if (rtspHealth.Main?.State == RtspPathState.NoFlow)
+                {
+                    transmissionStatus = "Sem fluxo";
+                    transmissionBrush = _brushStopped;
+                }
+                else if (rtspHealth.Main?.State == RtspPathState.Available || rtspHealth.Main?.State == RtspPathState.NoReaders)
+                {
+                    transmissionStatus = rtspHealth.Low != null &&
+                        (rtspHealth.Low.State == RtspPathState.Missing || rtspHealth.Low.State == RtspPathState.NoFlow)
+                        ? "Parcial"
+                        : "Transmitindo";
+                    transmissionBrush = transmissionStatus == "Transmitindo" ? _brushRunning : _brushWarning;
+                }
+                else if (rtspHealth.Main?.State == RtspPathState.Missing)
+                {
+                    transmissionStatus = "Sem sinal";
+                    transmissionBrush = _brushStopped;
+                }
+            }
+            DashboardStreamStatus.Text = transmissionStatus;
+            DashboardStreamDot.Fill = transmissionBrush;
             DashboardFfmpegStatus.Text = ffmpegRunning ? "Ativo" : "Parado";
             if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = ffmpegRunning ? _brushRunning : _brushStopped;
             DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
@@ -912,18 +965,66 @@ namespace ScreenToRTSP
             var mtxHealth = mediaServer?.MediaMtxHealth;
             if (DashboardFfmpegDetails != null && ffmpegHealth != null)
             {
+                string captureBackend = string.IsNullOrWhiteSpace(mediaServer?.ActiveCaptureBackend)
+                    ? string.Empty
+                    : mediaServer.ActiveCaptureBackend.Trim();
+                string liveMetrics = ffmpegHealth.LiveMetrics == null
+                    ? string.Empty
+                    : $"{ffmpegHealth.LiveMetrics.Fps} FPS · {ffmpegHealth.LiveMetrics.Bitrate} · {ffmpegHealth.LiveMetrics.Speed}";
+                // Keep the three status cards visually consistent: use a short descriptive subtitle
+                // while stopped, and show live encoder data only when it is actually available.
+                DashboardFfmpegDetails.Text = !ffmpegRunning
+                    ? "Codificador de vídeo"
+                    : string.Join(" · ", new[] { captureBackend, liveMetrics }.Where(value => !string.IsNullOrWhiteSpace(value)));
+
                 string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                string captureBackend = mediaServer?.ActiveCaptureBackend ?? "—";
                 string fallback = string.IsNullOrWhiteSpace(mediaServer?.CaptureFallbackReason)
                     ? string.Empty
-                    : $" · {mediaServer.CaptureFallbackReason}";
-                DashboardFfmpegDetails.Text = $"Captura: {captureBackend} · Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}" + fallback + (ffmpegHealth.LastFailure == null ? string.Empty : $" · {ffmpegHealth.LastFailure}");
+                    : $"Fallback: {mediaServer.CaptureFallbackReason}";
+                string lastFailure = ffmpegHealth.LastFailure == null
+                    ? string.Empty
+                    : $"Última falha: {ffmpegHealth.LastFailure}";
+                DashboardFfmpegDiagnostics.Text =
+                    $"Tempo ativo: {uptime}\nReinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}" +
+                    (string.IsNullOrEmpty(fallback) ? string.Empty : $"\n{fallback}") +
+                    (string.IsNullOrEmpty(lastFailure) ? string.Empty : $"\n{lastFailure}");
             }
             if (DashboardMtxDetails != null && mtxHealth != null)
             {
                 string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" + (mtxHealth.LastFailure == null ? string.Empty : $" · {mtxHealth.LastFailure}");
+                DashboardMtxDetails.Text = "Servidor RTSP";
+                DashboardMtxDiagnostics.Text =
+                    $"Tempo ativo: {uptime}\nReinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" +
+                    (mtxHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {mtxHealth.LastFailure}");
             }
+            if (DashboardRtspDiagnostics != null)
+            {
+                if (!isTransmitting)
+                {
+                    DashboardRtspDiagnostics.Text = "Principal: Parado" + (chkDualStream.IsOn ? "\nSecundário: Parado" : string.Empty);
+                }
+                else if (rtspHealth == null)
+                {
+                    DashboardRtspDiagnostics.Text = "Aguardando primeira consulta à API local...";
+                }
+                else
+                {
+                    string FormatPath(RtspPathHealth path, string label)
+                    {
+                        if (path == null) return string.Empty;
+                        string readers = path.Available ? $" · Leitores: {path.ReaderCount}" : string.Empty;
+                        string traffic = path.InboundBytes > 0 ? $" · Recebidos: {FormatRtspBytes(path.InboundBytes)}" : string.Empty;
+                        string state = path.State == RtspPathState.NoFlow ? "Sem fluxo de dados" : path.StatusText;
+                        return $"{label}: {state}{readers}{traffic}";
+                    }
+
+                    DashboardRtspDiagnostics.Text =
+                        FormatPath(rtspHealth.Main, "Principal") +
+                        (rtspHealth.Low == null ? string.Empty : "\n" + FormatPath(rtspHealth.Low, "Secundário")) +
+                        (rtspHealth.ApiAvailable ? string.Empty : "\nAPI local: " + (rtspHealth.Error ?? "sem resposta"));
+                }
+            }
+
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
             DashboardScheduleDetails.Text = scheduleEnabled
@@ -953,6 +1054,19 @@ namespace ScreenToRTSP
             }
             catch (Exception ex) { DashboardCriticalEvents.Text = "Falha ao ler crash.log: " + ex.Message; }
         }
+        private static string FormatRtspBytes(ulong bytes)
+        {
+            string[] units = { "B", "KB", "MB", "GB" };
+            double value = bytes;
+            int unit = 0;
+            while (value >= 1024 && unit < units.Length - 1)
+            {
+                value /= 1024;
+                unit++;
+            }
+            return $"{value:0.#} {units[unit]}";
+        }
+
         private void LnkRepo_Click(object sender, RoutedEventArgs e)
         {
             try

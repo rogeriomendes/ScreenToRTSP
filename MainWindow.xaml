@@ -218,8 +218,8 @@
                             </Border>
 
                             <Grid x:Name="DashboardStatusGrid" ColumnDefinitions="*,*,*" ColumnSpacing="10" RowSpacing="10">
-                                <Border x:Name="CardStatusStream" Grid.Row="0" Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
-                                    <StackPanel Spacing="6">
+                                <Border x:Name="CardStatusStream" Grid.Row="0" Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="14,12" MinHeight="104">
+                                    <StackPanel Spacing="5">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="TRANSMISSÃO" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                             <FontIcon Grid.Column="1" Glyph="&#xE93E;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -231,8 +231,8 @@
                                         <TextBlock Text="Estado atual" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="CardStatusFfmpeg" Grid.Row="0" Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
-                                    <StackPanel Spacing="6">
+                                <Border x:Name="CardStatusFfmpeg" Grid.Row="0" Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="14,12" MinHeight="104">
+                                    <StackPanel Spacing="5">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="FFMPEG" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                             <FontIcon Grid.Column="1" Glyph="&#xE714;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -241,11 +241,11 @@
                                             <Ellipse x:Name="DashboardFfmpegDot" Width="9" Height="9" Fill="#E11D48" VerticalAlignment="Center" />
                                             <TextBlock x:Name="DashboardFfmpegStatus" Text="Parado" FontSize="18" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock x:Name="DashboardFfmpegDetails" Text="Codificador de vídeo" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="DashboardFfmpegDetails" Text="Codificador de vídeo" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" HorizontalAlignment="Stretch" />
                                     </StackPanel>
                                 </Border>
-                                <Border x:Name="CardStatusMtx" Grid.Row="0" Grid.Column="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
-                                    <StackPanel Spacing="6">
+                                <Border x:Name="CardStatusMtx" Grid.Row="0" Grid.Column="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="14,12" MinHeight="104">
+                                    <StackPanel Spacing="5">
                                         <Grid ColumnDefinitions="*,Auto">
                                             <TextBlock Text="MEDIAMTX" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                             <FontIcon Grid.Column="1" Glyph="&#xE968;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
@@ -254,10 +254,33 @@
                                             <Ellipse x:Name="DashboardMtxDot" Width="9" Height="9" Fill="#E11D48" VerticalAlignment="Center" />
                                             <TextBlock x:Name="DashboardMtxStatus" Text="Parado" FontSize="18" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock x:Name="DashboardMtxDetails" Text="Servidor RTSP" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="DashboardMtxDetails" Text="Servidor RTSP" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" HorizontalAlignment="Stretch" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
+
+                            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <FontIcon Glyph="&#xE9D9;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="Detalhes técnicos" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="18">
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Text="FFMPEG · CAPTURA E CODIFICAÇÃO" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="DashboardFfmpegDiagnostics" Text="Aguardando dados do FFmpeg" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="5">
+                                            <TextBlock Text="MEDIAMTX · SERVIDOR RTSP" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="DashboardMtxDiagnostics" Text="Aguardando dados do MediaMTX" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="5">
+                                            <TextBlock Text="RTSP · DISPONIBILIDADE E CLIENTES" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="DashboardRtspDiagnostics" Text="Aguardando verificação RTSP" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
 
                             <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
                                 <StackPanel Spacing="8">
