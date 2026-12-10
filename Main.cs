@@ -50,6 +50,7 @@ namespace ScreenToRTSP
 
         internal WebPanel webPanel;
         internal MediaServer mediaServer;
+        internal StreamOrchestrator streamOrchestrator;
         internal ConfigManager configManager;
 
         private AppWindow _appWindow;
@@ -103,6 +104,7 @@ namespace ScreenToRTSP
 
             webPanel = new WebPanel(this);
             mediaServer = new MediaServer();
+            streamOrchestrator = new StreamOrchestrator(mediaServer);
 
             SetupControls();
             SetupTrayIcon();
@@ -1296,9 +1298,7 @@ namespace ScreenToRTSP
 
                 SaveSettings();
                 var config = GetStreamConfig();
-                mediaServer.GenerateMediaMtxConfig(config);
-                mediaServer.LaunchMediaMtx(config);
-                mediaServer.LaunchFFmpeg(config);
+                streamOrchestrator.Start(config);
 
                 isTransmitting = true;
                 watchdogTimer.Start();
@@ -1310,7 +1310,7 @@ namespace ScreenToRTSP
             catch (Exception ex)
             {
                 MonitorHelper.ShowMessage("Erro ao iniciar: " + ex.Message, "Erro", MonitorHelper.MB_ICONERROR, _hwnd);
-                mediaServer.StopProcesses();
+                streamOrchestrator.Stop();
             }
         }
 
@@ -1325,7 +1325,7 @@ namespace ScreenToRTSP
                 SaveSettings();
             }
 
-            mediaServer.StopProcesses();
+            streamOrchestrator.Stop();
             UpdateStartStopVisuals();
             UpdateUrlStatus();
         }
@@ -1376,8 +1376,7 @@ namespace ScreenToRTSP
                 try
                 {
                     var cfg = GetStreamConfig();
-                    if (mtxDied) mediaServer.LaunchMediaMtx(cfg);
-                    if (ffmpegDied) mediaServer.LaunchFFmpeg(cfg);
+                    streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
                 }
                 catch (Exception ex)
                 {
