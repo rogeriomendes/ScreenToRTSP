@@ -6,7 +6,7 @@ using System.Net.Sockets;
 
 namespace ScreenToRTSP.Core
 {
-    public class MediaServer
+    public class MediaServer : IStreamRuntime
     {
         private Process ffmpegProcess;
         private Process mediamtxProcess;
