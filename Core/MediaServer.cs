@@ -20,6 +20,8 @@ namespace ScreenToRTSP.Core
 
         public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
         public StreamProcessHealth MediaMtxHealth => healthTracker.GetSnapshot(StreamProcessKind.MediaMtx);
+        public string ActiveCaptureBackend { get; private set; } = "—";
+        public string CaptureFallbackReason { get; private set; }
         private string _cachedLocalIp;
         private long _cachedIpTick;
 
@@ -148,6 +150,13 @@ namespace ScreenToRTSP.Core
             // Capture selection is isolated so DXGI/GDI decisions can be tested independently.
             var capturePlan = ScreenCaptureCommandBuilder.Build(config, forceGdigrab, MonitorHelper.GetMonitors().Count);
             bool useDdaGrab = capturePlan.UseDdaGrab;
+            ActiveCaptureBackend = useDdaGrab ? "DXGI" : "GDI";
+            if (!forceGdigrab)
+                CaptureFallbackReason = null;
+            else if (string.IsNullOrWhiteSpace(CaptureFallbackReason))
+                CaptureFallbackReason = "Fallback para GDI solicitado pelo mecanismo de recuperação.";
+            Console.WriteLine($"[CAPTURE] Backend selecionado: {ActiveCaptureBackend}" +
+                (CaptureFallbackReason == null ? string.Empty : $" ({CaptureFallbackReason})"));
             string drawMouse = config.ShowCursor ? "1" : "0";
             string ffmpegArgs;
 
@@ -208,6 +217,8 @@ namespace ScreenToRTSP.Core
                             if (startedProc.HasExited)
                             {
                                 forceGdigrab = true;
+                                CaptureFallbackReason = "DXGI encerrou durante a inicialização; tentando GDI.";
+                                Console.WriteLine("[CAPTURE] " + CaptureFallbackReason);
                                 LaunchFFmpeg(currentConfig);
                             }
                         }
