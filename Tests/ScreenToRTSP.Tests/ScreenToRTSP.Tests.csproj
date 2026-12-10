@@ -21,5 +21,6 @@
     <Compile Include="../../Core/IStreamRuntime.cs" Link="Core/IStreamRuntime.cs" />
     <Compile Include="../../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />
     <Compile Include="../../Core/StreamHealthTracker.cs" Link="Core/StreamHealthTracker.cs" />
+    <Compile Include="../../Core/ScreenCaptureCommandBuilder.cs" Link="Core/ScreenCaptureCommandBuilder.cs" />
   </ItemGroup>
 </Project>
