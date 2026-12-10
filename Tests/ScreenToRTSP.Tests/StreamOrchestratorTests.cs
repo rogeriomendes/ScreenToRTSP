@@ -1,4 +1,5 @@
 using ScreenToRTSP.Core;
+using Xunit;
 
 namespace ScreenToRTSP.Tests;
 
