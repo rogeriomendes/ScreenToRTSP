@@ -18,6 +18,7 @@ namespace ScreenToRTSP.Core
         public int FailureCount { get; internal set; }
         public string LastFailure { get; internal set; }
         public string LastDiagnostic { get; internal set; }
+        public FfmpegStreamMetrics LiveMetrics { get; internal set; }
 
         public int RestartCount => Math.Max(0, StartCount - 1);
 
@@ -44,7 +45,17 @@ namespace ScreenToRTSP.Core
                 state.IsRunning = true;
                 state.StartedAt = startedAt;
                 state.LastDiagnostic = null;
+                state.LiveMetrics = null;
                 state.StartCount++;
+            }
+        }
+
+        public void RecordMetrics(FfmpegStreamMetrics metrics)
+        {
+            if (metrics == null) return;
+            lock (_sync)
+            {
+                _ffmpeg.LiveMetrics = metrics;
             }
         }
 
@@ -90,7 +101,14 @@ namespace ScreenToRTSP.Core
                     StartCount = state.StartCount,
                     FailureCount = state.FailureCount,
                     LastFailure = state.LastFailure,
-                    LastDiagnostic = state.LastDiagnostic
+                    LastDiagnostic = state.LastDiagnostic,
+                    LiveMetrics = state.LiveMetrics == null ? null : new FfmpegStreamMetrics
+                    {
+                        Frame = state.LiveMetrics.Frame,
+                        Fps = state.LiveMetrics.Fps,
+                        Bitrate = state.LiveMetrics.Bitrate,
+                        Speed = state.LiveMetrics.Speed
+                    }
                 };
             }
         }
