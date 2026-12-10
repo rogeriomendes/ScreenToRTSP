@@ -145,35 +145,20 @@ namespace ScreenToRTSP.Core
             if (config.EncoderIndex == 1) encoderArgs = $"-c:v h264_nvenc -preset p1 -tune ull -g {config.Fps}";
             else if (config.EncoderIndex == 2) encoderArgs = $"-c:v h264_qsv -preset veryfast -g {config.Fps}";
 
-            // ddagrab captures a specific DirectX output via Desktop Duplication API (lavfi).
-            // For multi-monitor "All Monitors" (MonitorIndex == 0 when >1 monitor exists), gdigrab virtual desktop is required.
-            bool useDdaGrab = !forceGdigrab && (config.MonitorIndex > 0 || MonitorHelper.GetMonitors().Count <= 1);
+            // Capture selection is isolated so DXGI/GDI decisions can be tested independently.
+            var capturePlan = ScreenCaptureCommandBuilder.Build(config, forceGdigrab, MonitorHelper.GetMonitors().Count);
+            bool useDdaGrab = capturePlan.UseDdaGrab;
             string drawMouse = config.ShowCursor ? "1" : "0";
             string ffmpegArgs;
 
             if (useDdaGrab && config.EncoderIndex == 1 && !config.DualStream)
             {
                 // Zero-copy GPU pipeline: D3D11va -> ddagrab -> h264_nvenc directly in VRAM
-                int outputIdx = Math.Max(0, config.MonitorIndex - 1);
-                ffmpegArgs = $"-loglevel warning -stats -stats_period 2.0 -fflags nobuffer -flags low_delay -init_hw_device d3d11va -filter_complex \"ddagrab=output_idx={outputIdx}:framerate={config.Fps}:draw_mouse={drawMouse}\" {encoderArgs} -b:v {bitrate} -rtsp_transport tcp -f rtsp {rtspUrl}";
+                ffmpegArgs = $"-loglevel warning -stats -stats_period 2.0 -fflags nobuffer -flags low_delay -init_hw_device d3d11va -filter_complex \"{capturePlan.DdaGrabFilter}\" {encoderArgs} -b:v {bitrate} -rtsp_transport tcp -f rtsp {rtspUrl}";
             }
             else
             {
-                string inputArgs;
-                if (useDdaGrab)
-                {
-                    int outputIdx = Math.Max(0, config.MonitorIndex - 1);
-                    inputArgs = $"-f lavfi -i \"ddagrab=output_idx={outputIdx}:framerate={config.Fps}:draw_mouse={drawMouse},hwdownload,format=bgra\"";
-                }
-                else
-                {
-                    string monitorArgs = $"-draw_mouse {drawMouse} -i desktop";
-                    if (config.MonitorIndex > 0)
-                    {
-                        monitorArgs = $"-offset_x {config.MonitorBounds.X} -offset_y {config.MonitorBounds.Y} -video_size {config.MonitorBounds.Width}x{config.MonitorBounds.Height} " + monitorArgs;
-                    }
-                    inputArgs = $"-f gdigrab -framerate {config.Fps} {monitorArgs}";
-                }
+                string inputArgs = capturePlan.InputArguments;
 
                 if (config.DualStream)
                 {
