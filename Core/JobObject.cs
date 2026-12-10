@@ -1,15 +1,16 @@
 using System;
 using System.Diagnostics;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 
 namespace ScreenToRTSP.Core
 {
     public class JobObject : IDisposable
     {
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr CreateJobObject(IntPtr lpJobAttributes, string lpName);
 
-        [DllImport("kernel32.dll")]
+        [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetInformationJobObject(IntPtr hJob, JobObjectInfoType infoType, IntPtr lpJobObjectInfo, uint cbJobObjectInfoLength);
 
@@ -27,6 +28,8 @@ namespace ScreenToRTSP.Core
         public JobObject()
         {
             handle = CreateJobObject(IntPtr.Zero, null);
+            if (handle == IntPtr.Zero)
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to create process Job Object.");
 
             var info = new JOBOBJECT_BASIC_LIMIT_INFORMATION
             {
@@ -46,8 +49,14 @@ namespace ScreenToRTSP.Core
                 Marshal.StructureToPtr(extendedInfo, extendedInfoPtr, false);
                 if (!SetInformationJobObject(handle, JobObjectInfoType.ExtendedLimitInformation, extendedInfoPtr, (uint)length))
                 {
-                    throw new Exception("Unable to set information.  Error: " + Marshal.GetLastWin32Error());
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to configure process Job Object.");
                 }
+            }
+            catch
+            {
+                CloseHandle(handle);
+                handle = IntPtr.Zero;
+                throw;
             }
             finally
             {
@@ -57,8 +66,11 @@ namespace ScreenToRTSP.Core
 
         public void AddProcess(Process process)
         {
-            if (disposed) throw new ObjectDisposedException("JobObject");
-            AssignProcessToJobObject(handle, process.Handle);
+            if (disposed) throw new ObjectDisposedException(nameof(JobObject));
+            if (process == null) throw new ArgumentNullException(nameof(process));
+            if (handle == IntPtr.Zero) throw new InvalidOperationException("The process Job Object handle is not available.");
+            if (!AssignProcessToJobObject(handle, process.Handle))
+                throw new Win32Exception(Marshal.GetLastWin32Error(), "Unable to assign process to Job Object.");
         }
 
         public void Dispose()
