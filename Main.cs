@@ -912,7 +912,7 @@ namespace ScreenToRTSP
             var mtxHealth = mediaServer?.MediaMtxHealth;
             if (DashboardFfmpegDetails != null && ffmpegHealth != null)
             {
-                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\\:mm\\:ss") ?? "--:--:--";
+                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
                 DashboardFfmpegDetails.Text = $"Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}";
             }
             if (DashboardMtxDetails != null && mtxHealth != null)
