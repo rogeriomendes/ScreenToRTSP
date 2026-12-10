@@ -20,7 +20,7 @@ namespace ScreenToRTSP.Core
         public RtspHealthSnapshot RtspHealth { get; private set; }
         private int? controlApiPort;
 
-        private int EnsureEnsureControlApiPort()
+        private int EnsureControlApiPort()
         {
             if (controlApiPort.HasValue) return controlApiPort.Value;
             // Let the OS select an unused loopback port for this MediaMTX instance.
@@ -91,7 +91,7 @@ namespace ScreenToRTSP.Core
         {
             currentConfig = config;
             string configPath = Path.Combine(config.AppDataPath, "mediamtx.yml");
-            string yaml = $"logLevel: warn\nrtspAddress: :{config.Port}\napi: yes\napiAddress: 127.0.0.1:{EnsureEnsureControlApiPort()}\nwebrtc: yes\nwebrtcAddress: :8880\nrtmp: no\nhls: no\nsrt: no\npaths:\n  all:\n";
+            string yaml = $"logLevel: warn\nrtspAddress: :{config.Port}\napi: yes\napiAddress: 127.0.0.1:{EnsureControlApiPort()}\nwebrtc: yes\nwebrtcAddress: :8880\nrtmp: no\nhls: no\nsrt: no\npaths:\n  all:\n";
             if (config.UseAuth && !string.IsNullOrEmpty(config.Username) && !string.IsNullOrEmpty(config.Password))
             {
                 yaml += $"    publishUser: {config.Username}\n    publishPass: {config.Password}\n    readUser: {config.Username}\n    readPass: {config.Password}\n";
@@ -143,7 +143,7 @@ namespace ScreenToRTSP.Core
 
         public async System.Threading.Tasks.Task<RtspHealthSnapshot> CheckRtspHealthAsync(StreamConfig config, bool transmitting, System.Threading.CancellationToken cancellationToken = default)
         {
-            string apiUrl = $"http://127.0.0.1:{EnsureControlApiPort}";
+            string apiUrl = $"http://127.0.0.1:{EnsureControlApiPort()}";
             RtspHealth = await rtspHealthMonitor.CheckAsync(apiUrl, config?.StreamName, config?.DualStream == true, transmitting, cancellationToken).ConfigureAwait(false);
             return RtspHealth;
         }
