@@ -1572,11 +1572,19 @@ namespace ScreenToRTSP
                 {
                     streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
                 }
+
+                // A recovery attempt starts a new RTSP startup window. Do not let
+                // the previous NoFlow/Missing latch trigger another restart while
+                // MediaMTX and FFmpeg are still publishing their first frames.
+                rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
                 TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(recoveryTimestamp);
                 Console.WriteLine($"[RECOVERY] Tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts} executada. Próxima tentativa em {delay.TotalSeconds:0} s, se necessária.");
             }
             catch (Exception ex)
             {
+                // Even a failed attempt gets a fresh grace window; the bounded
+                // retry policy, not stale RTSP samples, controls the next attempt.
+                rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
                 TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(recoveryTimestamp);
                 CrashLogger.Write("Watchdog.RestartProcesses", ex);
                 Console.WriteLine($"[RECOVERY] Falha na tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts}: {ex.Message}. Nova tentativa em {delay.TotalSeconds:0} s.");
