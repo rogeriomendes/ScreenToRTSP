@@ -912,26 +912,31 @@ namespace ScreenToRTSP
             var mtxHealth = mediaServer?.MediaMtxHealth;
             if (DashboardFfmpegDetails != null && ffmpegHealth != null)
             {
-                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
                 string captureBackend = mediaServer?.ActiveCaptureBackend ?? "—";
+                string liveMetrics = ffmpegHealth.LiveMetrics == null
+                    ? "Aguardando métricas do FFmpeg"
+                    : $"{ffmpegHealth.LiveMetrics.Fps} FPS · {ffmpegHealth.LiveMetrics.Bitrate} · {ffmpegHealth.LiveMetrics.Speed}";
+                DashboardFfmpegDetails.Text = $"{captureBackend} · {liveMetrics}";
+
+                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
                 string fallback = string.IsNullOrWhiteSpace(mediaServer?.CaptureFallbackReason)
                     ? string.Empty
-                    : $" · {mediaServer.CaptureFallbackReason}";
-                string liveMetrics = ffmpegHealth.LiveMetrics == null
-                    ? "Métricas: aguardando FFmpeg"
-                    : $"Métricas: {ffmpegHealth.LiveMetrics.Fps} FPS · {ffmpegHealth.LiveMetrics.Bitrate} · {ffmpegHealth.LiveMetrics.Speed}";
-                DashboardFfmpegDetails.Text =
-                    $"Captura: {captureBackend}\n" +
-                    $"Ativo há: {uptime}\n" +
-                    $"Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}\n" +
-                    liveMetrics +
-                    (string.IsNullOrWhiteSpace(fallback) ? string.Empty : $"\n{fallback.Trim(' ', '·')}") +
-                    (ffmpegHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {ffmpegHealth.LastFailure}");
+                    : $"Fallback: {mediaServer.CaptureFallbackReason}";
+                string lastFailure = ffmpegHealth.LastFailure == null
+                    ? string.Empty
+                    : $"Última falha: {ffmpegHealth.LastFailure}";
+                DashboardFfmpegDiagnostics.Text =
+                    $"Tempo ativo: {uptime}\nReinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}" +
+                    (string.IsNullOrEmpty(fallback) ? string.Empty : $"\n{fallback}") +
+                    (string.IsNullOrEmpty(lastFailure) ? string.Empty : $"\n{lastFailure}");
             }
             if (DashboardMtxDetails != null && mtxHealth != null)
             {
                 string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" + (mtxHealth.LastFailure == null ? string.Empty : $" · {mtxHealth.LastFailure}");
+                DashboardMtxDetails.Text = $"RTSP · Ativo há {uptime}";
+                DashboardMtxDiagnostics.Text =
+                    $"Tempo ativo: {uptime}\nReinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" +
+                    (mtxHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {mtxHealth.LastFailure}");
             }
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
