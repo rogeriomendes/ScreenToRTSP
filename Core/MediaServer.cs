@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
 
 namespace ScreenToRTSP.Core
 {
@@ -11,7 +12,9 @@ namespace ScreenToRTSP.Core
         private Process ffmpegProcess;
         private Process mediamtxProcess;
         private StreamConfig currentConfig;
-        private JobObject jobObject = new JobObject();
+        private readonly JobObject jobObject = new JobObject();
+        private readonly object lifecycleSync = new object();
+        private bool disposed;
         private string _cachedLocalIp;
         private long _cachedIpTick;
 
@@ -196,12 +199,24 @@ namespace ScreenToRTSP.Core
                 var startedProc = ffmpegProcess;
                 System.Threading.Tasks.Task.Run(async () =>
                 {
-                    await System.Threading.Tasks.Task.Delay(1500);
-                    if (ffmpegProcess == null || !ReferenceEquals(ffmpegProcess, startedProc)) return;
-                    if (startedProc.HasExited)
+                    await System.Threading.Tasks.Task.Delay(1500).ConfigureAwait(false);
+                    lock (lifecycleSync)
                     {
-                        forceGdigrab = true;
-                        LaunchFFmpeg(currentConfig);
+                        // Stop/dispose and fallback recovery are serialized so a delayed
+                        // fallback cannot restart FFmpeg after the user stops the stream.
+                        if (disposed || ffmpegProcess == null || !ReferenceEquals(ffmpegProcess, startedProc)) return;
+                        try
+                        {
+                            if (startedProc.HasExited)
+                            {
+                                forceGdigrab = true;
+                                LaunchFFmpeg(currentConfig);
+                            }
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // The process may have exited between the state check and inspection.
+                        }
                     }
                 });
             }
@@ -209,6 +224,8 @@ namespace ScreenToRTSP.Core
 
         public void StopProcesses()
         {
+            lock (lifecycleSync)
+            {
             var ff = ffmpegProcess;
             ffmpegProcess = null;
             if (ff != null)
@@ -223,6 +240,18 @@ namespace ScreenToRTSP.Core
             {
                 try { if (!mtx.HasExited) mtx.Kill(); } catch { }
                 try { mtx.Dispose(); } catch { }
+            }
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (lifecycleSync)
+            {
+                if (disposed) return;
+                StopProcesses();
+                disposed = true;
+                jobObject.Dispose();
             }
         }
     }
