@@ -265,7 +265,7 @@
                                         <FontIcon Glyph="&#xE9D9;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1" Text="Detalhes técnicos" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     </Grid>
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+                                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="18">
                                         <StackPanel Spacing="5">
                                             <TextBlock Text="FFMPEG · CAPTURA E CODIFICAÇÃO" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             <TextBlock x:Name="DashboardFfmpegDiagnostics" Text="Aguardando dados do FFmpeg" FontSize="12" TextWrapping="Wrap" />
@@ -273,6 +273,10 @@
                                         <StackPanel Grid.Column="1" Spacing="5">
                                             <TextBlock Text="MEDIAMTX · SERVIDOR RTSP" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                             <TextBlock x:Name="DashboardMtxDiagnostics" Text="Aguardando dados do MediaMTX" FontSize="12" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Spacing="5">
+                                            <TextBlock Text="RTSP · DISPONIBILIDADE E CLIENTES" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock x:Name="DashboardRtspDiagnostics" Text="Aguardando verificação RTSP" FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Grid>
                                 </StackPanel>
