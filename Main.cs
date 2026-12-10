@@ -1394,7 +1394,7 @@ namespace ScreenToRTSP
                 return;
             }
             SaveSettings();
-            streamOrchestrator?.Stop();
+            streamOrchestrator?.Dispose();
             webPanel?.Stop();
             trayIcon?.Dispose();
         }
