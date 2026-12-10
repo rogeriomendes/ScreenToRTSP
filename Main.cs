@@ -917,7 +917,7 @@ namespace ScreenToRTSP
             }
             if (DashboardMtxDetails != null && mtxHealth != null)
             {
-                string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\\:mm\\:ss") ?? "--:--:--";
+                string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
                 DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" + (mtxHealth.LastFailure == null ? string.Empty : $" · {mtxHealth.LastFailure}");
             }
             bool scheduleEnabled = chkSchedule?.IsOn == true;
