@@ -913,12 +913,12 @@ namespace ScreenToRTSP
             if (DashboardFfmpegDetails != null && ffmpegHealth != null)
             {
                 string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                DashboardFfmpegDetails.Text = $"Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}";
+                DashboardFfmpegDetails.Text = $"Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}" + (ffmpegHealth.LastFailure == null ? string.Empty : $" · {ffmpegHealth.LastFailure}");
             }
             if (DashboardMtxDetails != null && mtxHealth != null)
             {
                 string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\\:mm\\:ss") ?? "--:--:--";
-                DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}";
+                DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" + (mtxHealth.LastFailure == null ? string.Empty : $" · {mtxHealth.LastFailure}");
             }
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
