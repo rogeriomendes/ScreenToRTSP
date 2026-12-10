@@ -50,6 +50,7 @@ namespace ScreenToRTSP
 
         internal WebPanel webPanel;
         internal MediaServer mediaServer;
+        internal StreamOrchestrator streamOrchestrator;
         internal ConfigManager configManager;
 
         private AppWindow _appWindow;
@@ -103,6 +104,7 @@ namespace ScreenToRTSP
 
             webPanel = new WebPanel(this);
             mediaServer = new MediaServer();
+            streamOrchestrator = new StreamOrchestrator(mediaServer);
 
             SetupControls();
             SetupTrayIcon();
@@ -608,7 +610,7 @@ namespace ScreenToRTSP
             {
                 isForceClosing = true;
                 trayIcon.Dispose();
-                mediaServer?.StopProcesses();
+                streamOrchestrator?.Stop();
                 webPanel?.Stop();
                 Application.Current.Exit();
             });
@@ -905,6 +907,19 @@ namespace ScreenToRTSP
             if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = ffmpegRunning ? _brushRunning : _brushStopped;
             DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
             if (DashboardMtxDot != null) DashboardMtxDot.Fill = mtxRunning ? _brushRunning : _brushStopped;
+
+            var ffmpegHealth = mediaServer?.FfmpegHealth;
+            var mtxHealth = mediaServer?.MediaMtxHealth;
+            if (DashboardFfmpegDetails != null && ffmpegHealth != null)
+            {
+                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
+                DashboardFfmpegDetails.Text = $"Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}" + (ffmpegHealth.LastFailure == null ? string.Empty : $" · {ffmpegHealth.LastFailure}");
+            }
+            if (DashboardMtxDetails != null && mtxHealth != null)
+            {
+                string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
+                DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" + (mtxHealth.LastFailure == null ? string.Empty : $" · {mtxHealth.LastFailure}");
+            }
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
             DashboardScheduleDetails.Text = scheduleEnabled
@@ -1296,9 +1311,7 @@ namespace ScreenToRTSP
 
                 SaveSettings();
                 var config = GetStreamConfig();
-                mediaServer.GenerateMediaMtxConfig(config);
-                mediaServer.LaunchMediaMtx(config);
-                mediaServer.LaunchFFmpeg(config);
+                streamOrchestrator.Start(config);
 
                 isTransmitting = true;
                 watchdogTimer.Start();
@@ -1310,7 +1323,7 @@ namespace ScreenToRTSP
             catch (Exception ex)
             {
                 MonitorHelper.ShowMessage("Erro ao iniciar: " + ex.Message, "Erro", MonitorHelper.MB_ICONERROR, _hwnd);
-                mediaServer.StopProcesses();
+                streamOrchestrator.Stop();
             }
         }
 
@@ -1325,7 +1338,7 @@ namespace ScreenToRTSP
                 SaveSettings();
             }
 
-            mediaServer.StopProcesses();
+            streamOrchestrator.Stop();
             UpdateStartStopVisuals();
             UpdateUrlStatus();
         }
@@ -1376,8 +1389,7 @@ namespace ScreenToRTSP
                 try
                 {
                     var cfg = GetStreamConfig();
-                    if (mtxDied) mediaServer.LaunchMediaMtx(cfg);
-                    if (ffmpegDied) mediaServer.LaunchFFmpeg(cfg);
+                    streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
                 }
                 catch (Exception ex)
                 {
@@ -1395,7 +1407,7 @@ namespace ScreenToRTSP
                 return;
             }
             SaveSettings();
-            mediaServer?.StopProcesses();
+            streamOrchestrator?.Dispose();
             webPanel?.Stop();
             trayIcon?.Dispose();
         }

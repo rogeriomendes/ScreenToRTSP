@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -6,12 +7,19 @@ using System.Net.Sockets;
 
 namespace ScreenToRTSP.Core
 {
-    public class MediaServer
+    public class MediaServer : IStreamRuntime
     {
         private Process ffmpegProcess;
         private Process mediamtxProcess;
         private StreamConfig currentConfig;
-        private JobObject jobObject = new JobObject();
+        private readonly JobObject jobObject = new JobObject();
+        private readonly object lifecycleSync = new object();
+        private bool disposed;
+        private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
+        private readonly HashSet<Process> expectedExits = new HashSet<Process>();
+
+        public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
+        public StreamProcessHealth MediaMtxHealth => healthTracker.GetSnapshot(StreamProcessKind.MediaMtx);
         private string _cachedLocalIp;
         private long _cachedIpTick;
 
@@ -101,11 +109,15 @@ namespace ScreenToRTSP.Core
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     RedirectStandardError = true,
-                    RedirectStandardOutput = true
+                    RedirectStandardOutput = true,
                 };
+                mediamtxProcess.EnableRaisingEvents = true;
+                var startedMediaMtx = mediamtxProcess;
+                startedMediaMtx.Exited += (s, e) => HandleProcessExit(startedMediaMtx, StreamProcessKind.MediaMtx);
                 mediamtxProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
-                mediamtxProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
+                mediamtxProcess.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.MediaMtx, e.Data, "MediaMTX");
                 mediamtxProcess.Start();
+                healthTracker.MarkStarted(StreamProcessKind.MediaMtx, DateTimeOffset.Now);
                 jobObject.AddProcess(mediamtxProcess);
                 mediamtxProcess.BeginOutputReadLine();
                 mediamtxProcess.BeginErrorReadLine();
@@ -182,11 +194,15 @@ namespace ScreenToRTSP.Core
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardError = true,
-                RedirectStandardOutput = true
+                RedirectStandardOutput = true,
             };
+            ffmpegProcess.EnableRaisingEvents = true;
+            var startedFfmpeg = ffmpegProcess;
+            startedFfmpeg.Exited += (s, e) => HandleProcessExit(startedFfmpeg, StreamProcessKind.Ffmpeg);
             ffmpegProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
-            ffmpegProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
+            ffmpegProcess.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.Ffmpeg, e.Data, "FFMPEG");
             ffmpegProcess.Start();
+            healthTracker.MarkStarted(StreamProcessKind.Ffmpeg, DateTimeOffset.Now);
             jobObject.AddProcess(ffmpegProcess);
             ffmpegProcess.BeginOutputReadLine();
             ffmpegProcess.BeginErrorReadLine();
@@ -196,33 +212,102 @@ namespace ScreenToRTSP.Core
                 var startedProc = ffmpegProcess;
                 System.Threading.Tasks.Task.Run(async () =>
                 {
-                    await System.Threading.Tasks.Task.Delay(1500);
-                    if (ffmpegProcess == null || !ReferenceEquals(ffmpegProcess, startedProc)) return;
-                    if (startedProc.HasExited)
+                    await System.Threading.Tasks.Task.Delay(1500).ConfigureAwait(false);
+                    lock (lifecycleSync)
                     {
-                        forceGdigrab = true;
-                        LaunchFFmpeg(currentConfig);
+                        // Stop/dispose and fallback recovery are serialized so a delayed
+                        // fallback cannot restart FFmpeg after the user stops the stream.
+                        if (disposed || ffmpegProcess == null || !ReferenceEquals(ffmpegProcess, startedProc)) return;
+                        try
+                        {
+                            if (startedProc.HasExited)
+                            {
+                                forceGdigrab = true;
+                                LaunchFFmpeg(currentConfig);
+                            }
+                        }
+                        catch (InvalidOperationException)
+                        {
+                            // The process may have exited between the state check and inspection.
+                        }
                     }
                 });
             }
         }
 
+        private void HandleProcessDiagnostic(StreamProcessKind kind, string line, string prefix)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return;
+            Console.WriteLine($"[{prefix}] {line}");
+            healthTracker.RecordDiagnostic(kind, line);
+        }
+
+        private void HandleProcessExit(Process process, StreamProcessKind kind)
+        {
+            try
+            {
+                lock (lifecycleSync)
+                {
+                    if (expectedExits.Remove(process)) return;
+
+                    int? exitCode = null;
+                    try { exitCode = process.ExitCode; } catch { }
+                    healthTracker.MarkExited(kind, exitCode, expected: false, exitedAt: DateTimeOffset.Now);
+                    Console.WriteLine($"[HEALTH] {kind} encerrou inesperadamente. Código: {exitCode?.ToString() ?? "desconhecido"}.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[HEALTH] Falha ao registrar encerramento de {kind}: {ex.Message}");
+            }
+        }
+
         public void StopProcesses()
         {
-            var ff = ffmpegProcess;
-            ffmpegProcess = null;
-            if (ff != null)
+            lock (lifecycleSync)
             {
-                try { if (!ff.HasExited) ff.Kill(); } catch { }
-                try { ff.Dispose(); } catch { }
-            }
+                var ff = ffmpegProcess;
+                ffmpegProcess = null;
+                if (ff != null)
+                {
+                    expectedExits.Add(ff);
+                    try
+                    {
+                        bool alreadyExited = ff.HasExited;
+                        healthTracker.MarkExited(StreamProcessKind.Ffmpeg, alreadyExited ? ff.ExitCode : (int?)null,
+                            expected: !alreadyExited, exitedAt: DateTimeOffset.Now);
+                        if (!alreadyExited) ff.Kill();
+                    }
+                    catch { }
+                    try { ff.Dispose(); } catch { }
+                }
 
-            var mtx = mediamtxProcess;
-            mediamtxProcess = null;
-            if (mtx != null)
+                var mtx = mediamtxProcess;
+                mediamtxProcess = null;
+                if (mtx != null)
+                {
+                    expectedExits.Add(mtx);
+                    try
+                    {
+                        bool alreadyExited = mtx.HasExited;
+                        healthTracker.MarkExited(StreamProcessKind.MediaMtx, alreadyExited ? mtx.ExitCode : (int?)null,
+                            expected: !alreadyExited, exitedAt: DateTimeOffset.Now);
+                        if (!alreadyExited) mtx.Kill();
+                    }
+                    catch { }
+                    try { mtx.Dispose(); } catch { }
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (lifecycleSync)
             {
-                try { if (!mtx.HasExited) mtx.Kill(); } catch { }
-                try { mtx.Dispose(); } catch { }
+                if (disposed) return;
+                StopProcesses();
+                disposed = true;
+                jobObject.Dispose();
             }
         }
     }
