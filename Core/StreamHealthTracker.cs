@@ -1,0 +1,90 @@
+using System;
+
+namespace ScreenToRTSP.Core
+{
+    public enum StreamProcessKind
+    {
+        Ffmpeg,
+        MediaMtx
+    }
+
+    public sealed class StreamProcessHealth
+    {
+        public bool IsRunning { get; internal set; }
+        public DateTimeOffset? StartedAt { get; internal set; }
+        public DateTimeOffset? LastExitedAt { get; internal set; }
+        public int? LastExitCode { get; internal set; }
+        public int StartCount { get; internal set; }
+        public int FailureCount { get; internal set; }
+        public string LastFailure { get; internal set; }
+
+        public int RestartCount => Math.Max(0, StartCount - 1);
+
+        public TimeSpan? Uptime(DateTimeOffset now)
+        {
+            return IsRunning && StartedAt.HasValue ? now - StartedAt.Value : null;
+        }
+    }
+
+    /// <summary>
+    /// Thread-safe, in-memory health counters for the external streaming processes.
+    /// </summary>
+    public sealed class StreamHealthTracker
+    {
+        private readonly object _sync = new object();
+        private readonly StreamProcessHealth _ffmpeg = new StreamProcessHealth();
+        private readonly StreamProcessHealth _mediaMtx = new StreamProcessHealth();
+
+        public void MarkStarted(StreamProcessKind process, DateTimeOffset startedAt)
+        {
+            lock (_sync)
+            {
+                var state = GetState(process);
+                state.IsRunning = true;
+                state.StartedAt = startedAt;
+                state.StartCount++;
+            }
+        }
+
+        public void MarkExited(StreamProcessKind process, int? exitCode, bool expected, DateTimeOffset exitedAt)
+        {
+            lock (_sync)
+            {
+                var state = GetState(process);
+                state.IsRunning = false;
+                state.LastExitedAt = exitedAt;
+                state.LastExitCode = exitCode;
+                state.StartedAt = null;
+
+                if (!expected)
+                {
+                    state.FailureCount++;
+                    state.LastFailure = $"{process} encerrou inesperadamente (código {exitCode?.ToString() ?? "desconhecido"}).";
+                }
+            }
+        }
+
+        public StreamProcessHealth GetSnapshot(StreamProcessKind process)
+        {
+            lock (_sync)
+            {
+                var state = GetState(process);
+                return new StreamProcessHealth
+                {
+                    IsRunning = state.IsRunning,
+                    StartedAt = state.StartedAt,
+                    LastExitedAt = state.LastExitedAt,
+                    LastExitCode = state.LastExitCode,
+                    StartCount = state.StartCount,
+                    FailureCount = state.FailureCount,
+                    LastFailure = state.LastFailure
+                };
+            }
+        }
+
+        private StreamProcessHealth GetState(StreamProcessKind process)
+        {
+            return process == StreamProcessKind.Ffmpeg ? _ffmpeg : _mediaMtx;
+        }
+    }
+}
