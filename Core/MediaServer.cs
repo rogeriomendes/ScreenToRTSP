@@ -157,6 +157,14 @@ namespace ScreenToRTSP.Core
             ActiveCaptureBackend = "—";
         }
 
+        public void ActivateGdiFallback(string reason)
+        {
+            forceGdigrab = true;
+            CaptureFallbackReason = string.IsNullOrWhiteSpace(reason)
+                ? "Fallback para GDI solicitado pelo mecanismo de recuperação."
+                : reason;
+        }
+
         public void LaunchFFmpeg(StreamConfig config)
         {
             currentConfig = config;
