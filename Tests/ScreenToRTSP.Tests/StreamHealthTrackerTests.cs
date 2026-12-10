@@ -62,13 +62,15 @@ public sealed class StreamHealthTrackerTests
         var now = DateTimeOffset.UtcNow;
 
         tracker.MarkStarted(StreamProcessKind.Ffmpeg, now);
-        tracker.MarkExited(StreamProcessKind.Ffmpeg,  -1, expected: false, exitedAt: now.AddSeconds(30));
+        tracker.RecordDiagnostic(StreamProcessKind.Ffmpeg, "Conversion failed");
+        tracker.MarkExited(StreamProcessKind.Ffmpeg, -1, expected: false, exitedAt: now.AddSeconds(30));
 
         var health = tracker.GetSnapshot(StreamProcessKind.Ffmpeg);
         Assert.False(health.IsRunning);
         Assert.Equal(1, health.FailureCount);
         Assert.Equal(-1, health.LastExitCode);
         Assert.Contains("encerrou inesperadamente", health.LastFailure);
+        Assert.Contains("Conversion failed", health.LastFailure);
         Assert.Equal(now.AddSeconds(30), health.LastExitedAt);
     }
 }
