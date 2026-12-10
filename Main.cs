@@ -918,9 +918,15 @@ namespace ScreenToRTSP
                     ? string.Empty
                     : $" · {mediaServer.CaptureFallbackReason}";
                 string liveMetrics = ffmpegHealth.LiveMetrics == null
-                    ? " · Métricas: aguardando FFmpeg"
-                    : $" · {ffmpegHealth.LiveMetrics.Fps} FPS · {ffmpegHealth.LiveMetrics.Bitrate} · {ffmpegHealth.LiveMetrics.Speed}";
-                DashboardFfmpegDetails.Text = $"Captura: {captureBackend} · Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}" + liveMetrics + fallback + (ffmpegHealth.LastFailure == null ? string.Empty : $" · {ffmpegHealth.LastFailure}");
+                    ? "Métricas: aguardando FFmpeg"
+                    : $"Métricas: {ffmpegHealth.LiveMetrics.Fps} FPS · {ffmpegHealth.LiveMetrics.Bitrate} · {ffmpegHealth.LiveMetrics.Speed}";
+                DashboardFfmpegDetails.Text =
+                    $"Captura: {captureBackend}\n" +
+                    $"Ativo há: {uptime}\n" +
+                    $"Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}\n" +
+                    liveMetrics +
+                    (string.IsNullOrWhiteSpace(fallback) ? string.Empty : $"\n{fallback.Trim(' ', '·')}") +
+                    (ffmpegHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {ffmpegHealth.LastFailure}");
             }
             if (DashboardMtxDetails != null && mtxHealth != null)
             {
