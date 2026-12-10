@@ -16,6 +16,9 @@ namespace ScreenToRTSP.Core
         private readonly object lifecycleSync = new object();
         private bool disposed;
         private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
+        private readonly RtspHealthMonitor rtspHealthMonitor = new RtspHealthMonitor();
+        public RtspHealthSnapshot RtspHealth { get; private set; }
+        public const int ControlApiPort = 9997;
         private readonly HashSet<Process> expectedExits = new HashSet<Process>();
 
         public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
@@ -76,7 +79,7 @@ namespace ScreenToRTSP.Core
         {
             currentConfig = config;
             string configPath = Path.Combine(config.AppDataPath, "mediamtx.yml");
-            string yaml = $"logLevel: warn\nrtspAddress: :{config.Port}\nwebrtc: yes\nwebrtcAddress: :8880\nrtmp: no\nhls: no\nsrt: no\npaths:\n  all:\n";
+            string yaml = $"logLevel: warn\nrtspAddress: :{config.Port}\napi: yes\napiAddress: 127.0.0.1:{ControlApiPort}\nwebrtc: yes\nwebrtcAddress: :8880\nrtmp: no\nhls: no\nsrt: no\npaths:\n  all:\n";
             if (config.UseAuth && !string.IsNullOrEmpty(config.Username) && !string.IsNullOrEmpty(config.Password))
             {
                 yaml += $"    publishUser: {config.Username}\n    publishPass: {config.Password}\n    readUser: {config.Username}\n    readPass: {config.Password}\n";
@@ -124,6 +127,13 @@ namespace ScreenToRTSP.Core
                 mediamtxProcess.BeginOutputReadLine();
                 mediamtxProcess.BeginErrorReadLine();
             }
+        }
+
+        public async System.Threading.Tasks.Task<RtspHealthSnapshot> CheckRtspHealthAsync(StreamConfig config, bool transmitting, System.Threading.CancellationToken cancellationToken = default)
+        {
+            string apiUrl = $"http://127.0.0.1:{ControlApiPort}";
+            RtspHealth = await rtspHealthMonitor.CheckAsync(apiUrl, config?.StreamName, config?.DualStream == true, transmitting, cancellationToken).ConfigureAwait(false);
+            return RtspHealth;
         }
 
         public bool forceGdigrab = false;
@@ -310,6 +320,7 @@ namespace ScreenToRTSP.Core
                 StopProcesses();
                 disposed = true;
                 jobObject.Dispose();
+                rtspHealthMonitor.Dispose();
             }
         }
     }
