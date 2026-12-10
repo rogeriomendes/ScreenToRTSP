@@ -949,7 +949,10 @@ namespace ScreenToRTSP
                     transmissionBrush = transmissionStatus == "Transmitindo" ? _brushRunning : _brushWarning;
                 }
                 else if (rtspHealth.Main?.State == RtspPathState.Missing)
+                {
                     transmissionStatus = "Sem sinal";
+                    transmissionBrush = _brushStopped;
+                }
             }
             DashboardStreamStatus.Text = transmissionStatus;
             DashboardStreamDot.Fill = transmissionBrush;
@@ -1010,8 +1013,9 @@ namespace ScreenToRTSP
                     {
                         if (path == null) return string.Empty;
                         string readers = path.Available ? $" · Leitores: {path.ReaderCount}" : string.Empty;
+                        string traffic = path.InboundBytes > 0 ? $" · Recebidos: {FormatRtspBytes(path.InboundBytes)}" : string.Empty;
                         string state = path.State == RtspPathState.NoFlow ? "Sem fluxo de dados" : path.StatusText;
-                        return $"{label}: {state}{readers}";
+                        return $"{label}: {state}{readers}{traffic}";
                     }
 
                     DashboardRtspDiagnostics.Text =
@@ -1050,6 +1054,19 @@ namespace ScreenToRTSP
             }
             catch (Exception ex) { DashboardCriticalEvents.Text = "Falha ao ler crash.log: " + ex.Message; }
         }
+        private static string FormatRtspBytes(ulong bytes)
+        {
+            string[] units = { "B", "KB", "MB", "GB" };
+            double value = bytes;
+            int unit = 0;
+            while (value >= 1024 && unit < units.Length - 1)
+            {
+                value /= 1024;
+                unit++;
+            }
+            return $"{value:0.#} {units[unit]}";
+        }
+
         private void LnkRepo_Click(object sender, RoutedEventArgs e)
         {
             try
