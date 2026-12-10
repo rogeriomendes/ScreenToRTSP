@@ -43,6 +43,7 @@ namespace ScreenToRTSP.Core
                 var state = GetState(process);
                 state.IsRunning = true;
                 state.StartedAt = startedAt;
+                state.LastDiagnostic = null;
                 state.StartCount++;
             }
         }
