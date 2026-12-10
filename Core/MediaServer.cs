@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -15,6 +16,7 @@ namespace ScreenToRTSP.Core
         private readonly object lifecycleSync = new object();
         private bool disposed;
         private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
+        private readonly HashSet<Process> expectedExits = new HashSet<Process>();
 
         public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
         public StreamProcessHealth MediaMtxHealth => healthTracker.GetSnapshot(StreamProcessKind.MediaMtx);
@@ -239,10 +241,7 @@ namespace ScreenToRTSP.Core
             {
                 lock (lifecycleSync)
                 {
-                    bool isCurrent = kind == StreamProcessKind.Ffmpeg
-                        ? ReferenceEquals(ffmpegProcess, process)
-                        : ReferenceEquals(mediamtxProcess, process);
-                    if (!isCurrent) return;
+                    if (expectedExits.Remove(process)) return;
 
                     int? exitCode = null;
                     try { exitCode = process.ExitCode; } catch { }
@@ -264,6 +263,7 @@ namespace ScreenToRTSP.Core
                 ffmpegProcess = null;
                 if (ff != null)
                 {
+                    expectedExits.Add(ff);
                     try { if (!ff.HasExited) ff.Kill(); } catch { }
                     try { ff.Dispose(); } catch { }
                 }
@@ -272,6 +272,7 @@ namespace ScreenToRTSP.Core
                 mediamtxProcess = null;
                 if (mtx != null)
                 {
+                    expectedExits.Add(mtx);
                     try { if (!mtx.HasExited) mtx.Kill(); } catch { }
                     try { mtx.Dispose(); } catch { }
                 }
