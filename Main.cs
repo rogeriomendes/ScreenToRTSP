@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Threading;
@@ -912,11 +913,17 @@ namespace ScreenToRTSP
             var mtxHealth = mediaServer?.MediaMtxHealth;
             if (DashboardFfmpegDetails != null && ffmpegHealth != null)
             {
-                string captureBackend = mediaServer?.ActiveCaptureBackend ?? "—";
+                string captureBackend = string.IsNullOrWhiteSpace(mediaServer?.ActiveCaptureBackend)
+                    ? string.Empty
+                    : mediaServer.ActiveCaptureBackend.Trim();
                 string liveMetrics = ffmpegHealth.LiveMetrics == null
-                    ? "Aguardando métricas do FFmpeg"
+                    ? string.Empty
                     : $"{ffmpegHealth.LiveMetrics.Fps} FPS · {ffmpegHealth.LiveMetrics.Bitrate} · {ffmpegHealth.LiveMetrics.Speed}";
-                DashboardFfmpegDetails.Text = $"{captureBackend} · {liveMetrics}";
+                // Keep the three status cards visually consistent: use a short descriptive subtitle
+                // while stopped, and show live encoder data only when it is actually available.
+                DashboardFfmpegDetails.Text = !ffmpegRunning
+                    ? "Codificador de vídeo"
+                    : string.Join(" · ", new[] { captureBackend, liveMetrics }.Where(value => !string.IsNullOrWhiteSpace(value)));
 
                 string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
                 string fallback = string.IsNullOrWhiteSpace(mediaServer?.CaptureFallbackReason)
@@ -933,7 +940,7 @@ namespace ScreenToRTSP
             if (DashboardMtxDetails != null && mtxHealth != null)
             {
                 string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                DashboardMtxDetails.Text = $"RTSP · Ativo há {uptime}";
+                DashboardMtxDetails.Text = "Servidor RTSP";
                 DashboardMtxDiagnostics.Text =
                     $"Tempo ativo: {uptime}\nReinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}" +
                     (mtxHealth.LastFailure == null ? string.Empty : $"\nÚltima falha: {mtxHealth.LastFailure}");
