@@ -22,5 +22,9 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore ScreenToRTSP.csproj
+      - name: Restore tests
+        run: dotnet restore Tests/ScreenToRTSP.Tests/ScreenToRTSP.Tests.csproj
+      - name: Run unit tests
+        run: dotnet test Tests/ScreenToRTSP.Tests/ScreenToRTSP.Tests.csproj --configuration Release --no-restore
       - name: Build
         run: dotnet build ScreenToRTSP.csproj --configuration Release --no-restore
