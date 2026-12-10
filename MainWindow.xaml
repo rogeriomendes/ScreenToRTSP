@@ -241,7 +241,7 @@
                                             <Ellipse x:Name="DashboardFfmpegDot" Width="9" Height="9" Fill="#E11D48" VerticalAlignment="Center" />
                                             <TextBlock x:Name="DashboardFfmpegStatus" Text="Parado" FontSize="18" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock Text="Codificador de vídeo" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="DashboardFfmpegDetails" Text="Codificador de vídeo" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
                                 <Border x:Name="CardStatusMtx" Grid.Row="0" Grid.Column="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16,14">
@@ -254,7 +254,7 @@
                                             <Ellipse x:Name="DashboardMtxDot" Width="9" Height="9" Fill="#E11D48" VerticalAlignment="Center" />
                                             <TextBlock x:Name="DashboardMtxStatus" Text="Parado" FontSize="18" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock Text="Servidor RTSP" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="DashboardMtxDetails" Text="Servidor RTSP" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
                             </Grid>
