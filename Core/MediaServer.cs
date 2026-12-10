@@ -115,7 +115,7 @@ namespace ScreenToRTSP.Core
                 var startedMediaMtx = mediamtxProcess;
                 startedMediaMtx.Exited += (s, e) => HandleProcessExit(startedMediaMtx, StreamProcessKind.MediaMtx);
                 mediamtxProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
-                mediamtxProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
+                mediamtxProcess.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.MediaMtx, e.Data, "MediaMTX");
                 mediamtxProcess.Start();
                 healthTracker.MarkStarted(StreamProcessKind.MediaMtx, DateTimeOffset.Now);
                 jobObject.AddProcess(mediamtxProcess);
@@ -200,7 +200,7 @@ namespace ScreenToRTSP.Core
             var startedFfmpeg = ffmpegProcess;
             startedFfmpeg.Exited += (s, e) => HandleProcessExit(startedFfmpeg, StreamProcessKind.Ffmpeg);
             ffmpegProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
-            ffmpegProcess.ErrorDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
+            ffmpegProcess.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.Ffmpeg, e.Data, "FFMPEG");
             ffmpegProcess.Start();
             healthTracker.MarkStarted(StreamProcessKind.Ffmpeg, DateTimeOffset.Now);
             jobObject.AddProcess(ffmpegProcess);
@@ -233,6 +233,13 @@ namespace ScreenToRTSP.Core
                     }
                 });
             }
+        }
+
+        private void HandleProcessDiagnostic(StreamProcessKind kind, string line, string prefix)
+        {
+            if (string.IsNullOrWhiteSpace(line)) return;
+            Console.WriteLine($"[{prefix}] {line}");
+            healthTracker.RecordDiagnostic(kind, line);
         }
 
         private void HandleProcessExit(Process process, StreamProcessKind kind)
