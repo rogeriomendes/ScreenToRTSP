@@ -110,8 +110,8 @@ namespace ScreenToRTSP.Core
                     CreateNoWindow = true,
                     RedirectStandardError = true,
                     RedirectStandardOutput = true,
-                    EnableRaisingEvents = true
                 };
+                mediamtxProcess.EnableRaisingEvents = true;
                 var startedMediaMtx = mediamtxProcess;
                 startedMediaMtx.Exited += (s, e) => HandleProcessExit(startedMediaMtx, StreamProcessKind.MediaMtx);
                 mediamtxProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
@@ -195,8 +195,8 @@ namespace ScreenToRTSP.Core
                 CreateNoWindow = true,
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
-                EnableRaisingEvents = true
             };
+            ffmpegProcess.EnableRaisingEvents = true;
             var startedFfmpeg = ffmpegProcess;
             startedFfmpeg.Exited += (s, e) => HandleProcessExit(startedFfmpeg, StreamProcessKind.Ffmpeg);
             ffmpegProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
