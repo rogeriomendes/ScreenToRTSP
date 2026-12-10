@@ -119,7 +119,11 @@ namespace ScreenToRTSP.Core
 
         public static string NormalizePath(string value)
         {
-            return string.IsNullOrWhiteSpace(value) ? "camera1" : value.Trim().Trim('/');
+            if (string.IsNullOrWhiteSpace(value))
+                return "camera1";
+
+            string normalized = value.Trim().Trim('/');
+            return string.IsNullOrWhiteSpace(normalized) ? "camera1" : normalized;
         }
 
         public static Dictionary<string, (bool Online, ulong InboundBytes, int ReaderCount)> ParsePaths(JsonElement root)
