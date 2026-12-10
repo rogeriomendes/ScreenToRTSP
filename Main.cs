@@ -907,6 +907,19 @@ namespace ScreenToRTSP
             if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = ffmpegRunning ? _brushRunning : _brushStopped;
             DashboardMtxStatus.Text = mtxRunning ? "Ativo" : "Parado";
             if (DashboardMtxDot != null) DashboardMtxDot.Fill = mtxRunning ? _brushRunning : _brushStopped;
+
+            var ffmpegHealth = mediaServer?.FfmpegHealth;
+            var mtxHealth = mediaServer?.MediaMtxHealth;
+            if (DashboardFfmpegDetails != null && ffmpegHealth != null)
+            {
+                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\\:mm\\:ss") ?? "--:--:--";
+                DashboardFfmpegDetails.Text = $"Ativo há {uptime} · Reinícios: {ffmpegHealth.RestartCount} · Falhas: {ffmpegHealth.FailureCount}";
+            }
+            if (DashboardMtxDetails != null && mtxHealth != null)
+            {
+                string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\\:mm\\:ss") ?? "--:--:--";
+                DashboardMtxDetails.Text = $"Ativo há {uptime} · Reinícios: {mtxHealth.RestartCount} · Falhas: {mtxHealth.FailureCount}";
+            }
             bool scheduleEnabled = chkSchedule?.IsOn == true;
             DashboardScheduleStatus.Text = scheduleEnabled ? "Ativado" : "Desativado";
             DashboardScheduleDetails.Text = scheduleEnabled
