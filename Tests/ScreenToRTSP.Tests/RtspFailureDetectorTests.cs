@@ -101,4 +101,21 @@ public sealed class RtspFailureDetectorTests
 
         Assert.False(detector.IsHealthy(snapshot, now));
     }
+    [Fact]
+    public void Reset_RearmsStartupGraceAfterARecoveryAttempt()
+    {
+        var start = DateTimeOffset.UtcNow;
+        var detector = new RtspFailureDetector(startupGrace: TimeSpan.FromSeconds(15));
+        detector.Reset(start);
+        detector.Observe(Snapshot(RtspPathState.NoFlow, start.AddSeconds(16)), start.AddSeconds(16));
+        detector.Observe(Snapshot(RtspPathState.NoFlow, start.AddSeconds(17)), start.AddSeconds(17));
+        Assert.True(detector.IsFailureActive);
+
+        var recovery = start.AddSeconds(20);
+        detector.Reset(recovery);
+
+        Assert.False(detector.Observe(Snapshot(RtspPathState.NoFlow, recovery.AddSeconds(5)), recovery.AddSeconds(5)));
+        Assert.False(detector.IsFailureActive);
+    }
+
 }
