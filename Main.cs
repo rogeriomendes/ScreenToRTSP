@@ -1510,11 +1510,11 @@ namespace ScreenToRTSP
 
             bool ffmpegDied = !mediaServer.IsFfmpegRunning;
             bool mtxDied = !mediaServer.IsMediaMtxRunning;
-            var now = DateTimeOffset.Now;
+            var recoveryTimestamp = DateTimeOffset.Now;
 
             if (!ffmpegDied && !mtxDied)
             {
-                if (streamRecoveryPolicy.ObserveHealth(true, now))
+                if (streamRecoveryPolicy.ObserveHealth(true, recoveryTimestamp))
                 {
                     recoveryLimitLogged = false;
                     Console.WriteLine("[RECOVERY] Transmissão estável por 30 segundos. Limite de tentativas reiniciado.");
@@ -1522,8 +1522,8 @@ namespace ScreenToRTSP
                 return;
             }
 
-            streamRecoveryPolicy.ObserveHealth(false, now);
-            if (!streamRecoveryPolicy.CanAttempt(now))
+            streamRecoveryPolicy.ObserveHealth(false, recoveryTimestamp);
+            if (!streamRecoveryPolicy.CanAttempt(recoveryTimestamp))
             {
                 if (streamRecoveryPolicy.IsExhausted && !recoveryLimitLogged)
                 {
@@ -1542,18 +1542,17 @@ namespace ScreenToRTSP
                 if (ffmpegDied && string.Equals(mediaServer.ActiveCaptureBackend, "DXGI", StringComparison.OrdinalIgnoreCase)
                     && !mediaServer.forceGdigrab)
                 {
-                    mediaServer.forceGdigrab = true;
-                    mediaServer.CaptureFallbackReason = "DXGI encerrou durante a transmissão; alternando para GDI.";
+                    mediaServer.ActivateGdiFallback("DXGI encerrou durante a transmissão; alternando para GDI.");
                     Console.WriteLine("[CAPTURE] " + mediaServer.CaptureFallbackReason);
                 }
 
                 streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
-                TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(now);
+                TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(recoveryTimestamp);
                 Console.WriteLine($"[RECOVERY] Tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts} executada. Próxima tentativa em {delay.TotalSeconds:0} s, se necessária.");
             }
             catch (Exception ex)
             {
-                TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(now);
+                TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(recoveryTimestamp);
                 CrashLogger.Write("Watchdog.RestartProcesses", ex);
                 Console.WriteLine($"[RECOVERY] Falha na tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts}: {ex.Message}. Nova tentativa em {delay.TotalSeconds:0} s.");
             }
