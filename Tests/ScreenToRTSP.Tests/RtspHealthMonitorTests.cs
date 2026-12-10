@@ -41,6 +41,7 @@ public sealed class RtspHealthMonitorTests
         var paths = RtspHealthMonitor.ParsePaths(json.RootElement);
 
         Assert.True(paths["camera1"].Online);
+        Assert.Equal((ulong)100, paths["camera1"].InboundBytes);
         Assert.Equal(2, paths["camera1"].ReaderCount);
     }
 
@@ -49,6 +50,16 @@ public sealed class RtspHealthMonitorTests
     {
         Assert.Equal("camera1", RtspHealthMonitor.NormalizePath("///"));
         Assert.Equal("front_desk", RtspHealthMonitor.NormalizePath(" /front_desk/ "));
+    }
+
+    [Fact]
+    public async System.Threading.Tasks.Task CheckAsync_WhenApiIsUnavailable_ReportsApiUnavailable()
+    {
+        using var monitor = new RtspHealthMonitor();
+        var result = await monitor.CheckAsync("http://127.0.0.1:1", "camera1", false, true);
+
+        Assert.False(result.ApiAvailable);
+        Assert.Equal(RtspPathState.ApiUnavailable, result.Main.State);
     }
 
     [Fact]
