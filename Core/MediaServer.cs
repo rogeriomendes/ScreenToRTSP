@@ -150,6 +150,13 @@ namespace ScreenToRTSP.Core
 
         public bool forceGdigrab = false;
 
+        public void ResetCaptureFallback()
+        {
+            forceGdigrab = false;
+            CaptureFallbackReason = null;
+            ActiveCaptureBackend = "—";
+        }
+
         public void LaunchFFmpeg(StreamConfig config)
         {
             currentConfig = config;
