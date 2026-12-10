@@ -18,7 +18,19 @@ namespace ScreenToRTSP.Core
         private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
         private readonly RtspHealthMonitor rtspHealthMonitor = new RtspHealthMonitor();
         public RtspHealthSnapshot RtspHealth { get; private set; }
-        public const int ControlApiPort = 9997;
+        private int? controlApiPort;
+
+        private int EnsureControlApiPort()
+        {
+            if (controlApiPort.HasValue) return controlApiPort.Value;
+            // Let the OS select an unused loopback port for this MediaMTX instance.
+            using (var listener = new TcpListener(IPAddress.Loopback, 0))
+            {
+                listener.Start();
+                controlApiPort = ((IPEndPoint)listener.LocalEndpoint).Port;
+            }
+            return controlApiPort.Value;
+        }
         private readonly HashSet<Process> expectedExits = new HashSet<Process>();
 
         public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
@@ -79,7 +91,7 @@ namespace ScreenToRTSP.Core
         {
             currentConfig = config;
             string configPath = Path.Combine(config.AppDataPath, "mediamtx.yml");
-            string yaml = $"logLevel: warn\nrtspAddress: :{config.Port}\napi: yes\napiAddress: 127.0.0.1:{ControlApiPort}\nwebrtc: yes\nwebrtcAddress: :8880\nrtmp: no\nhls: no\nsrt: no\npaths:\n  all:\n";
+            string yaml = $"logLevel: warn\nrtspAddress: :{config.Port}\napi: yes\napiAddress: 127.0.0.1:{EnsureControlApiPort()}\nwebrtc: yes\nwebrtcAddress: :8880\nrtmp: no\nhls: no\nsrt: no\npaths:\n  all:\n";
             if (config.UseAuth && !string.IsNullOrEmpty(config.Username) && !string.IsNullOrEmpty(config.Password))
             {
                 yaml += $"    publishUser: {config.Username}\n    publishPass: {config.Password}\n    readUser: {config.Username}\n    readPass: {config.Password}\n";
