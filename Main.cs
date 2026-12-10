@@ -610,7 +610,7 @@ namespace ScreenToRTSP
             {
                 isForceClosing = true;
                 trayIcon.Dispose();
-                mediaServer?.StopProcesses();
+                streamOrchestrator?.Stop();
                 webPanel?.Stop();
                 Application.Current.Exit();
             });
@@ -1394,7 +1394,7 @@ namespace ScreenToRTSP
                 return;
             }
             SaveSettings();
-            mediaServer?.StopProcesses();
+            streamOrchestrator?.Stop();
             webPanel?.Stop();
             trayIcon?.Dispose();
         }
