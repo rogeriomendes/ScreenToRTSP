@@ -7,13 +7,13 @@ namespace ScreenToRTSP.Core
     /// </summary>
     public sealed class StreamOrchestrator : IDisposable
     {
-        private readonly MediaServer _mediaServer;
+        private readonly IStreamRuntime _runtime;
         private readonly object _sync = new object();
         private bool _disposed;
 
-        public StreamOrchestrator(MediaServer mediaServer)
+        public StreamOrchestrator(IStreamRuntime runtime)
         {
-            _mediaServer = mediaServer ?? throw new ArgumentNullException(nameof(mediaServer));
+            _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         }
 
         public void Start(StreamConfig config)
@@ -23,9 +23,18 @@ namespace ScreenToRTSP.Core
             lock (_sync)
             {
                 ThrowIfDisposed();
-                _mediaServer.GenerateMediaMtxConfig(config);
-                _mediaServer.LaunchMediaMtx(config);
-                _mediaServer.LaunchFFmpeg(config);
+                try
+                {
+                    _runtime.GenerateMediaMtxConfig(config);
+                    _runtime.LaunchMediaMtx(config);
+                    _runtime.LaunchFFmpeg(config);
+                }
+                catch
+                {
+                    // Avoid leaving MediaMTX running if configuration or FFmpeg startup fails.
+                    _runtime.StopProcesses();
+                    throw;
+                }
             }
         }
 
@@ -34,7 +43,7 @@ namespace ScreenToRTSP.Core
             lock (_sync)
             {
                 if (_disposed) return;
-                _mediaServer.StopProcesses();
+                _runtime.StopProcesses();
             }
         }
 
@@ -46,8 +55,17 @@ namespace ScreenToRTSP.Core
             lock (_sync)
             {
                 ThrowIfDisposed();
-                if (mediaMtxExited) _mediaServer.LaunchMediaMtx(config);
-                if (ffmpegExited) _mediaServer.LaunchFFmpeg(config);
+                try
+                {
+                    if (mediaMtxExited) _runtime.LaunchMediaMtx(config);
+                    if (ffmpegExited) _runtime.LaunchFFmpeg(config);
+                }
+                catch
+                {
+                    // Leave the runtime in a known stopped state; the watchdog can retry.
+                    _runtime.StopProcesses();
+                    throw;
+                }
             }
         }
 
@@ -56,8 +74,14 @@ namespace ScreenToRTSP.Core
             lock (_sync)
             {
                 if (_disposed) return;
-                _mediaServer.Dispose();
-                _disposed = true;
+                try
+                {
+                    _runtime.Dispose();
+                }
+                finally
+                {
+                    _disposed = true;
+                }
             }
         }
 
