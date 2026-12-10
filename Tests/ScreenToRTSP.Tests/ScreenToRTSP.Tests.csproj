@@ -17,8 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Core/StreamConfig.cs" Link="Core/StreamConfig.cs" />
-    <Compile Include="../Core/IStreamRuntime.cs" Link="Core/IStreamRuntime.cs" />
-    <Compile Include="../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />
+    <Compile Include="../../Core/StreamConfig.cs" Link="Core/StreamConfig.cs" />
+    <Compile Include="../../Core/IStreamRuntime.cs" Link="Core/IStreamRuntime.cs" />
+    <Compile Include="../../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />
   </ItemGroup>
 </Project>
