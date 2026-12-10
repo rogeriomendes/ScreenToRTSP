@@ -17,6 +17,7 @@ namespace ScreenToRTSP.Core
         public int StartCount { get; internal set; }
         public int FailureCount { get; internal set; }
         public string LastFailure { get; internal set; }
+        public string LastDiagnostic { get; internal set; }
 
         public int RestartCount => Math.Max(0, StartCount - 1);
 
@@ -46,6 +47,15 @@ namespace ScreenToRTSP.Core
             }
         }
 
+        public void RecordDiagnostic(StreamProcessKind process, string diagnostic)
+        {
+            if (string.IsNullOrWhiteSpace(diagnostic)) return;
+            lock (_sync)
+            {
+                GetState(process).LastDiagnostic = diagnostic.Trim();
+            }
+        }
+
         public void MarkExited(StreamProcessKind process, int? exitCode, bool expected, DateTimeOffset exitedAt)
         {
             lock (_sync)
@@ -59,7 +69,8 @@ namespace ScreenToRTSP.Core
                 if (!expected)
                 {
                     state.FailureCount++;
-                    state.LastFailure = $"{process} encerrou inesperadamente (código {exitCode?.ToString() ?? "desconhecido"}).";
+                    state.LastFailure = $"{process} encerrou inesperadamente (código {exitCode?.ToString() ?? "desconhecido"})." +
+                        (string.IsNullOrWhiteSpace(state.LastDiagnostic) ? string.Empty : $" Último diagnóstico: {state.LastDiagnostic}");
                 }
             }
         }
@@ -77,7 +88,8 @@ namespace ScreenToRTSP.Core
                     LastExitCode = state.LastExitCode,
                     StartCount = state.StartCount,
                     FailureCount = state.FailureCount,
-                    LastFailure = state.LastFailure
+                    LastFailure = state.LastFailure,
+                    LastDiagnostic = state.LastDiagnostic
                 };
             }
         }
