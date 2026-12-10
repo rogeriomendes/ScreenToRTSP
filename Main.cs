@@ -32,6 +32,8 @@ namespace ScreenToRTSP
         internal DispatcherQueueTimer portTypingTimer;
         internal DispatcherQueueTimer rtspHealthTimer;
         private bool rtspCheckInProgress;
+        private readonly StreamRecoveryPolicy streamRecoveryPolicy = new StreamRecoveryPolicy();
+        private bool recoveryLimitLogged;
 
         internal volatile bool isTransmitting = false;
         internal bool isForceClosing = false;
@@ -1428,6 +1430,10 @@ namespace ScreenToRTSP
                 }
 
                 SaveSettings();
+                streamRecoveryPolicy.Reset();
+                recoveryLimitLogged = false;
+                mediaServer.forceGdigrab = false;
+                mediaServer.CaptureFallbackReason = null;
                 var config = GetStreamConfig();
                 streamOrchestrator.Start(config);
 
@@ -1448,6 +1454,8 @@ namespace ScreenToRTSP
         private void BtnStop_Click(object sender, EventArgs e)
         {
             isTransmitting = false;
+            streamRecoveryPolicy.Reset();
+            recoveryLimitLogged = false;
 
             bool calledBySchedule = ReferenceEquals(sender, watchdogTimer);
             if (!calledBySchedule)
@@ -1500,19 +1508,55 @@ namespace ScreenToRTSP
             }
 
             if (!isTransmitting) return;
+
             bool ffmpegDied = !mediaServer.IsFfmpegRunning;
             bool mtxDied = !mediaServer.IsMediaMtxRunning;
-            if (ffmpegDied || mtxDied)
+            var now = DateTimeOffset.Now;
+
+            if (!ffmpegDied && !mtxDied)
             {
-                try
+                if (streamRecoveryPolicy.ObserveHealth(true, now))
                 {
-                    var cfg = GetStreamConfig();
-                    streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
+                    recoveryLimitLogged = false;
+                    Console.WriteLine("[RECOVERY] Transmissão estável por 30 segundos. Limite de tentativas reiniciado.");
                 }
-                catch (Exception ex)
+                return;
+            }
+
+            streamRecoveryPolicy.ObserveHealth(false, now);
+            if (!streamRecoveryPolicy.CanAttempt(now))
+            {
+                if (streamRecoveryPolicy.IsExhausted && !recoveryLimitLogged)
                 {
-                    CrashLogger.Write("Watchdog.RestartProcesses", ex);
+                    recoveryLimitLogged = true;
+                    Console.WriteLine($"[RECOVERY] Recuperação automática pausada após {streamRecoveryPolicy.MaxAttempts} tentativas. Verifique os logs e reinicie a transmissão manualmente.");
                 }
+                return;
+            }
+
+            try
+            {
+                var cfg = GetStreamConfig();
+
+                // A falha do processo de captura em DXGI aciona uma única troca para GDI.
+                // As tentativas seguintes respeitam o backend já selecionado e o backoff.
+                if (ffmpegDied && string.Equals(mediaServer.ActiveCaptureBackend, "DXGI", StringComparison.OrdinalIgnoreCase)
+                    && !mediaServer.forceGdigrab)
+                {
+                    mediaServer.forceGdigrab = true;
+                    mediaServer.CaptureFallbackReason = "DXGI encerrou durante a transmissão; alternando para GDI.";
+                    Console.WriteLine("[CAPTURE] " + mediaServer.CaptureFallbackReason);
+                }
+
+                streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
+                TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(now);
+                Console.WriteLine($"[RECOVERY] Tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts} executada. Próxima tentativa em {delay.TotalSeconds:0} s, se necessária.");
+            }
+            catch (Exception ex)
+            {
+                TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(now);
+                CrashLogger.Write("Watchdog.RestartProcesses", ex);
+                Console.WriteLine($"[RECOVERY] Falha na tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts}: {ex.Message}. Nova tentativa em {delay.TotalSeconds:0} s.");
             }
         }
 
