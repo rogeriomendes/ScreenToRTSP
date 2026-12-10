@@ -1432,8 +1432,7 @@ namespace ScreenToRTSP
                 SaveSettings();
                 streamRecoveryPolicy.Reset();
                 recoveryLimitLogged = false;
-                mediaServer.forceGdigrab = false;
-                mediaServer.CaptureFallbackReason = null;
+                mediaServer.ResetCaptureFallback();
                 var config = GetStreamConfig();
                 streamOrchestrator.Start(config);
 
