@@ -28,7 +28,7 @@ namespace ScreenToRTSP.Tests
                 start.AddSeconds(2), 4, true);
 
             // 2 seconds of CPU over 2 seconds elapsed on a 4-core machine = 25%.
-            Assert.Equal(25, sample.CpuPercent, 3);
+            Assert.Equal(25d, sample.CpuPercent.Value, 3);
         }
 
         [Fact]
@@ -54,7 +54,7 @@ namespace ScreenToRTSP.Tests
             var sample = monitor.Sample(10, TimeSpan.FromSeconds(10), 20,
                 start.AddSeconds(1), 2, true);
 
-            Assert.Equal(100, sample.CpuPercent);
+            Assert.Equal(100d, sample.CpuPercent.Value, 3);
         }
     }
 }
