@@ -25,15 +25,6 @@ namespace ScreenToRTSP.Core
         private readonly ProcessSampleState _ffmpeg = new ProcessSampleState();
         private readonly ProcessSampleState _mediaMtx = new ProcessSampleState();
 
-        public ProcessResourceSnapshot Sample(Process ffmpeg, Process mediaMtx)
-        {
-            return new ProcessResourceSnapshot
-            {
-                Ffmpeg = Sample(ffmpeg, _ffmpeg),
-                MediaMtx = Sample(mediaMtx, _mediaMtx)
-            };
-        }
-
         public ProcessResourceUsage Sample(Process process, bool isFfmpeg)
         {
             if (process == null) return null;
