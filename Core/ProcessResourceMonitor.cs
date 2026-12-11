@@ -34,7 +34,7 @@ namespace ScreenToRTSP.Core
             };
         }
 
-        public ProcessResourceUsage Sample(Process process)
+        public ProcessResourceUsage Sample(Process process, bool isFfmpeg)
         {
             if (process == null) return null;
             try
@@ -45,11 +45,11 @@ namespace ScreenToRTSP.Core
                 TimeSpan cpuTime = process.TotalProcessorTime;
                 long workingSet = process.WorkingSet64;
                 return Sample(processId, cpuTime, workingSet, DateTimeOffset.UtcNow, Environment.ProcessorCount,
-                    process.ProcessName.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase) ? _ffmpeg : _mediaMtx);
+                    isFfmpeg ? _ffmpeg : _mediaMtx);
             }
+            catch (ObjectDisposedException) { return null; }
             catch (InvalidOperationException) { return null; }
             catch (System.ComponentModel.Win32Exception) { return null; }
-            catch (ObjectDisposedException) { return null; }
         }
 
         public ProcessResourceUsage Sample(int processId, TimeSpan totalProcessorTime, long workingSetBytes,

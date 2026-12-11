@@ -153,8 +153,8 @@ namespace ScreenToRTSP.Core
         {
             return new ProcessResourceSnapshot
             {
-                Ffmpeg = processResourceMonitor.Sample(ffmpegProcess),
-                MediaMtx = processResourceMonitor.Sample(mediamtxProcess)
+                Ffmpeg = processResourceMonitor.Sample(ffmpegProcess, isFfmpeg: true),
+                MediaMtx = processResourceMonitor.Sample(mediamtxProcess, isFfmpeg: false)
             };
         }
 
