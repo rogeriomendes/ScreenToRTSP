@@ -13,6 +13,9 @@ namespace ScreenToRTSP.UI.Web
 {
     internal static class WebPanelRouter
     {
+        private static readonly byte[] TrueBytes = Encoding.UTF8.GetBytes("true");
+        private static readonly byte[] FalseBytes = Encoding.UTF8.GetBytes("false");
+        private static readonly byte[] OkBytes = Encoding.UTF8.GetBytes("ok");
         private static byte[] _cachedIconBytes;
         private static byte[] _cachedCssBytes;
         private static readonly object _stateCacheLock = new object();
@@ -37,7 +40,7 @@ namespace ScreenToRTSP.UI.Web
 
             if (path == "/status")
             {
-                WriteTextResponse(response, form.isTransmitting ? "true" : "false", "text/plain");
+                WriteBytesResponse(response, form.isTransmitting ? TrueBytes : FalseBytes, "text/plain");
                 return true;
             }
 
@@ -50,7 +53,7 @@ namespace ScreenToRTSP.UI.Web
             if (path == "/clearlogs")
             {
                 form.InvokeSafe(() => form.LogWriter?.Clear());
-                WriteTextResponse(response, "ok", "text/plain");
+                WriteBytesResponse(response, OkBytes, "text/plain");
                 return true;
             }
 
@@ -130,13 +133,17 @@ namespace ScreenToRTSP.UI.Web
             response.Close();
         }
 
-        private static void WriteTextResponse(HttpListenerResponse response, string text, string contentType)
+        private static void WriteBytesResponse(HttpListenerResponse response, byte[] buf, string contentType)
         {
-            byte[] buf = Encoding.UTF8.GetBytes(text ?? string.Empty);
             response.ContentType = contentType;
             response.ContentLength64 = buf.Length;
             response.OutputStream.Write(buf, 0, buf.Length);
             response.Close();
+        }
+
+        private static void WriteTextResponse(HttpListenerResponse response, string text, string contentType)
+        {
+            WriteBytesResponse(response, Encoding.UTF8.GetBytes(text ?? string.Empty), contentType);
         }
 
         private static void HandlePost(HttpListenerRequest request, HttpListenerResponse response, Main form)

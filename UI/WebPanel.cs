@@ -174,7 +174,7 @@ namespace ScreenToRTSP.UI
                             }
 
                             bool isTransmitting = false;
-                            int monitorIdx = 0, monitorCount = 1, encoderIdx = 0, qualityIdx = 1, langIdx = 0;
+                            int monitorIdx = 0, monitorCount = 1, encoderIdx = 0, qualityIdx = 1, langIdx = 0, curThemeIdx = 0;
                             string selectedFps = "30", lanUrl = "", lanLowUrl = "", streamName = "", portText = "", userText = "", schedStart = "", schedEnd = "";
                             bool dualOn = false, mouseOn = true, authOn = false, startWinOn = false, schedOn = false;
                             var fpsItems = new System.Collections.Generic.List<string>();
@@ -203,6 +203,7 @@ namespace ScreenToRTSP.UI
                                 userText = form.txtUsername.Text;
                                 schedStart = form.ScheduleStartText;
                                 schedEnd = form.ScheduleEndText;
+                                curThemeIdx = form.cmbTheme.SelectedIndex;
                             });
 
                             if (!string.IsNullOrEmpty(schedStart) && TimeSpan.TryParse(schedStart, out var tsStart))
@@ -230,9 +231,7 @@ namespace ScreenToRTSP.UI
                             for (int i = 0; i < langItems.Count; i++)
                                 langOptions += $"<option value='{i}' {sel(langIdx, i)}>{langItems[i]}</option>";
 
-                            var cCfg = form.configManager.Load();
-                            string curThemeStr = cCfg.ContainsKey("Theme") ? cCfg["Theme"] : "System";
-                            int curThemeIdx = curThemeStr == "Dark" ? 1 : (curThemeStr == "Light" ? 2 : 0);
+                            string curThemeStr = curThemeIdx == 1 ? "Dark" : (curThemeIdx == 2 ? "Light" : "System");
                             string themeOptions = $"<option value='0' {sel(curThemeIdx, 0)}>{LanguageManager.Get("ThemeSystem")}</option>";
                             themeOptions += $"<option value='1' {sel(curThemeIdx, 1)}>{LanguageManager.Get("ThemeDark")}</option>";
                             themeOptions += $"<option value='2' {sel(curThemeIdx, 2)}>{LanguageManager.Get("ThemeLight")}</option>";
@@ -240,31 +239,6 @@ namespace ScreenToRTSP.UI
                             string btnAction = isTransmitting ? "stop" : "start";
                             string btnText = isTransmitting ? "■ " + LanguageManager.Get("BtnStop") : "▶ " + LanguageManager.Get("BtnStart");
                             string btnClass = isTransmitting ? "btn-stop" : "btn-start";
-
-                            string linksHtml = "";
-                            string copyBtnsHtml = "";
-                            if (isTransmitting)
-                            {
-                                linksHtml += $@"<div class='links-card'>
-                                    <div><span class='link-tag'>{LanguageManager.Get("BtnCopyLan")}:</span> <a href='{lanUrl}' target='_blank' class='rtsp-link'>{lanUrl}</a></div>";
-                                if (dualOn)
-                                {
-                                    linksHtml += $"<div><span class='link-tag'>{LanguageManager.Get("BtnCopyLocal")}:</span> <a href='{lanLowUrl}' target='_blank' class='rtsp-link'>{lanLowUrl}</a></div>";
-                                }
-                                linksHtml += "</div>";
-
-                                copyBtnsHtml += $@"<button type='button' class='btn-copy' title='{LanguageManager.Get("TipBtnCopyLan")}' onclick=""copyText('{lanUrl}')"">📋 {LanguageManager.Get("BtnCopyLan")}</button>";
-                                if (dualOn)
-                                {
-                                    copyBtnsHtml += $@"<button type='button' class='btn-copy' title='{LanguageManager.Get("TipBtnCopyLocal")}' onclick=""copyText('{lanLowUrl}')"">📋 {LanguageManager.Get("BtnCopyLocal")}</button>";
-                                }
-                            }
-                            else
-                            {
-                                linksHtml += $@"<div class='links-card links-empty'>
-                                    <div>{LanguageManager.Get("StatusWaitingLinks")}</div>
-                                </div>";
-                            }
 
                             string updateAlertHtml = "";
                             if (DependencyManager.HasUpdateAvailable || Updater.HasAppUpdate)
