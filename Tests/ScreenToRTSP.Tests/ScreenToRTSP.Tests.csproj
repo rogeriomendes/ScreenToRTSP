@@ -23,6 +23,7 @@
     <Compile Include="../../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />
     <Compile Include="../../Core/StreamHealthTracker.cs" Link="Core/StreamHealthTracker.cs" />
     <Compile Include="../../Core/StreamRecoveryPolicy.cs" Link="Core/StreamRecoveryPolicy.cs" />
+    <Compile Include="../../Core/RtspFailureDetector.cs" Link="Core/RtspFailureDetector.cs" />
     <Compile Include="../../Core/FfmpegStatsParser.cs" Link="Core/FfmpegStatsParser.cs" />
     <Compile Include="../../Core/ScreenCapturePlan.cs" Link="Core/ScreenCapturePlan.cs" />
     <Compile Include="../../Core/ScreenCaptureCommandBuilder.cs" Link="Core/ScreenCaptureCommandBuilder.cs" />

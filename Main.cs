@@ -33,6 +33,7 @@ namespace ScreenToRTSP
         internal DispatcherQueueTimer rtspHealthTimer;
         private bool rtspCheckInProgress;
         private readonly StreamRecoveryPolicy streamRecoveryPolicy = new StreamRecoveryPolicy();
+        private readonly RtspFailureDetector rtspFailureDetector = new RtspFailureDetector();
         private bool recoveryLimitLogged;
 
         internal volatile bool isTransmitting = false;
@@ -1431,6 +1432,7 @@ namespace ScreenToRTSP
 
                 SaveSettings();
                 streamRecoveryPolicy.Reset();
+                rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
                 recoveryLimitLogged = false;
                 mediaServer.ResetCaptureFallback();
                 var config = GetStreamConfig();
@@ -1454,6 +1456,7 @@ namespace ScreenToRTSP
         {
             isTransmitting = false;
             streamRecoveryPolicy.Reset();
+            rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
             recoveryLimitLogged = false;
 
             bool calledBySchedule = ReferenceEquals(sender, watchdogTimer);
@@ -1510,14 +1513,22 @@ namespace ScreenToRTSP
 
             bool ffmpegDied = !mediaServer.IsFfmpegRunning;
             bool mtxDied = !mediaServer.IsMediaMtxRunning;
-            var recoveryTimestamp = DateTimeOffset.Now;
+            var recoveryTimestamp = DateTimeOffset.UtcNow;
 
-            if (!ffmpegDied && !mtxDied)
+            bool newlyDetectedSilentFailure = rtspFailureDetector.Observe(mediaServer.RtspHealth, recoveryTimestamp);
+            if (newlyDetectedSilentFailure)
             {
-                if (streamRecoveryPolicy.ObserveHealth(true, recoveryTimestamp))
+                Console.WriteLine("[RECOVERY] Falha silenciosa detectada: o processo FFmpeg continua ativo, mas o fluxo RTSP deixou de receber dados.");
+            }
+
+            bool silentRtspFailure = rtspFailureDetector.IsFailureActive;
+            if (!ffmpegDied && !mtxDied && !silentRtspFailure)
+            {
+                if (rtspFailureDetector.IsHealthy(mediaServer.RtspHealth, recoveryTimestamp)
+                    && streamRecoveryPolicy.ObserveHealth(true, recoveryTimestamp))
                 {
                     recoveryLimitLogged = false;
-                    Console.WriteLine("[RECOVERY] Transmissão estável por 30 segundos. Limite de tentativas reiniciado.");
+                    Console.WriteLine("[RECOVERY] Processos e fluxo RTSP estáveis por 30 segundos. Limite de tentativas reiniciado.");
                 }
                 return;
             }
@@ -1539,19 +1550,41 @@ namespace ScreenToRTSP
 
                 // A falha do processo de captura em DXGI aciona uma única troca para GDI.
                 // As tentativas seguintes respeitam o backend já selecionado e o backoff.
-                if (ffmpegDied && string.Equals(mediaServer.ActiveCaptureBackend, "DXGI", StringComparison.OrdinalIgnoreCase)
+                if ((ffmpegDied || silentRtspFailure)
+                    && string.Equals(mediaServer.ActiveCaptureBackend, "DXGI", StringComparison.OrdinalIgnoreCase)
                     && !mediaServer.forceGdigrab)
                 {
-                    mediaServer.ActivateGdiFallback("DXGI encerrou durante a transmissão; alternando para GDI.");
+                    string reason = silentRtspFailure
+                        ? "O fluxo RTSP parou de receber dados com DXGI ativo; alternando para GDI."
+                        : "DXGI encerrou durante a transmissão; alternando para GDI.";
+                    mediaServer.ActivateGdiFallback(reason);
                     Console.WriteLine("[CAPTURE] " + mediaServer.CaptureFallbackReason);
                 }
 
-                streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
+                if (silentRtspFailure && !ffmpegDied && !mtxDied)
+                {
+                    // The processes are alive but the publisher is stalled. Restart both
+                    // sides so FFmpeg reconnects to a freshly initialized MediaMTX path.
+                    streamOrchestrator.Stop();
+                    streamOrchestrator.Start(cfg);
+                }
+                else
+                {
+                    streamOrchestrator.Recover(cfg, mtxDied, ffmpegDied);
+                }
+
+                // A recovery attempt starts a new RTSP startup window. Do not let
+                // the previous NoFlow/Missing latch trigger another restart while
+                // MediaMTX and FFmpeg are still publishing their first frames.
+                rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
                 TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(recoveryTimestamp);
                 Console.WriteLine($"[RECOVERY] Tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts} executada. Próxima tentativa em {delay.TotalSeconds:0} s, se necessária.");
             }
             catch (Exception ex)
             {
+                // Even a failed attempt gets a fresh grace window; the bounded
+                // retry policy, not stale RTSP samples, controls the next attempt.
+                rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
                 TimeSpan delay = streamRecoveryPolicy.RegisterAttempt(recoveryTimestamp);
                 CrashLogger.Write("Watchdog.RestartProcesses", ex);
                 Console.WriteLine($"[RECOVERY] Falha na tentativa {streamRecoveryPolicy.Attempts}/{streamRecoveryPolicy.MaxAttempts}: {ex.Message}. Nova tentativa em {delay.TotalSeconds:0} s.");
