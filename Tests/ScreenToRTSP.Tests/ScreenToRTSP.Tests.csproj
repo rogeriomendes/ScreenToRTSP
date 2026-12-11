@@ -31,5 +31,6 @@
     <Compile Include="../../Core/DxgiCaptureProvider.cs" Link="Core/DxgiCaptureProvider.cs" />
     <Compile Include="../../Core/GdiCaptureProvider.cs" Link="Core/GdiCaptureProvider.cs" />
     <Compile Include="../../Core/CaptureManager.cs" Link="Core/CaptureManager.cs" />
+    <Compile Include="../../Core/ProcessResourceMonitor.cs" Link="Core/ProcessResourceMonitor.cs" />
   </ItemGroup>
 </Project>
