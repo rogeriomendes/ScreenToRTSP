@@ -14,10 +14,17 @@ namespace ScreenToRTSP.UI.Web
     internal static class WebPanelRouter
     {
         private static byte[] _cachedIconBytes;
+        private static byte[] _cachedCssBytes;
 
         public static bool TryHandleRequest(HttpListenerRequest request, HttpListenerResponse response, Main form)
         {
             string path = request.Url?.AbsolutePath ?? "/";
+
+            if (path == "/styles.css")
+            {
+                WriteCssResponse(response);
+                return true;
+            }
 
             if (path == "/favicon.ico" || path == "/icon.png")
             {
@@ -60,6 +67,16 @@ namespace ScreenToRTSP.UI.Web
             }
 
             return false;
+        }
+
+        private static void WriteCssResponse(HttpListenerResponse response)
+        {
+            _cachedCssBytes ??= Encoding.UTF8.GetBytes(WebPanelStyles.GetCss());
+            response.ContentType = "text/css; charset=utf-8";
+            response.AddHeader("Cache-Control", "public, max-age=3600");
+            response.ContentLength64 = _cachedCssBytes.Length;
+            response.OutputStream.Write(_cachedCssBytes, 0, _cachedCssBytes.Length);
+            response.Close();
         }
 
         private static void WriteIconResponse(HttpListenerResponse response)

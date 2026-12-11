@@ -20,6 +20,32 @@ namespace ScreenToRTSP
 {
     public sealed partial class Main
     {
+        private readonly object _webAuthLock = new object();
+        private bool _cachedWebAuthEnabled;
+        private string _cachedWebAuthUser = "";
+        private string _cachedWebAuthPass = "";
+
+        internal void RefreshWebAuthCache()
+        {
+            bool enabled = chkAuth.IsOn;
+            string user = txtUsername.Text ?? "";
+            string pass = string.IsNullOrEmpty(txtPassword.Password) ? currentPassword : txtPassword.Password;
+            lock (_webAuthLock)
+            {
+                _cachedWebAuthEnabled = enabled;
+                _cachedWebAuthUser = user;
+                _cachedWebAuthPass = pass ?? "";
+            }
+        }
+
+        internal (bool Enabled, string User, string Pass) GetWebAuthSnapshot()
+        {
+            lock (_webAuthLock)
+            {
+                return (_cachedWebAuthEnabled, _cachedWebAuthUser, _cachedWebAuthPass);
+            }
+        }
+
         private void AttachAutoSaveHandlers()
         {
             cmbMonitor.SelectionChanged += (s, e) => TriggerAutoSave();
@@ -31,8 +57,8 @@ namespace ScreenToRTSP
 
             txtStreamName.TextChanged += (s, e) => { TriggerAutoSave(); UpdateUrlStatus(); };
             txtPort.TextChanged += (s, e) => { TriggerAutoSave(); UpdateUrlStatus(); };
-            txtUsername.TextChanged += (s, e) => TriggerAutoSave();
-            txtPassword.PasswordChanged += (s, e) => TriggerAutoSave();
+            txtUsername.TextChanged += (s, e) => { RefreshWebAuthCache(); TriggerAutoSave(); };
+            txtPassword.PasswordChanged += (s, e) => { RefreshWebAuthCache(); TriggerAutoSave(); };
 
             tpScheduleStart.TimeChanged += (s, e) => TriggerAutoSave();
             tpScheduleEnd.TimeChanged += (s, e) => TriggerAutoSave();
@@ -144,6 +170,7 @@ namespace ScreenToRTSP
             txtUsername.IsEnabled = chkAuth.IsOn;
             txtPassword.IsEnabled = chkAuth.IsOn;
             isLoading = false;
+            RefreshWebAuthCache();
         }
 
         internal void TriggerAutoSave()
@@ -159,6 +186,7 @@ namespace ScreenToRTSP
         {
             try
             {
+                RefreshWebAuthCache();
                 var lines = new List<string>();
                 lines.Add("StreamName=" + txtStreamName.Text);
                 lines.Add("Port=" + txtPort.Text);
@@ -213,6 +241,7 @@ namespace ScreenToRTSP
             }
             catch { }
             isLoading = false;
+            RefreshWebAuthCache();
         }
 
         internal void ToggleStartWithWindows()

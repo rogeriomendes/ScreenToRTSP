@@ -1,10 +1,35 @@
 using System;
+using System.IO;
 using System.Text;
 
 namespace ScreenToRTSP.Core
 {
     public static class DashboardFormatter
     {
+        public static string[] ReadTailLines(string path, int maxBytes = 8192)
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (fs.Length == 0) return Array.Empty<string>();
+
+            bool truncated = fs.Length > maxBytes;
+            if (truncated)
+            {
+                fs.Seek(-maxBytes, SeekOrigin.End);
+            }
+
+            using var reader = new StreamReader(fs, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            string content = reader.ReadToEnd();
+            if (truncated)
+            {
+                int firstNewline = content.IndexOf('\n');
+                if (firstNewline >= 0 && firstNewline + 1 < content.Length)
+                {
+                    content = content.Substring(firstNewline + 1);
+                }
+            }
+
+            return content.Replace("\r\n", "\n").Split('\n');
+        }
         public static string FormatBytes(ulong bytes)
         {
             string[] units = { "B", "KB", "MB", "GB" };

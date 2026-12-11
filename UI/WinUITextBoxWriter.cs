@@ -19,6 +19,7 @@ namespace ScreenToRTSP.UI
         private bool _uiUpdatePending = false;
         private bool _isDirty = false;
         private long _lastUiFlushTick = 0;
+        private string _cachedSnapshot;
 
         public WinUITextBoxWriter(TextBox textBox, DispatcherQueue dispatcher, int maxLines = 300, Func<bool> isVisibleProvider = null)
         {
@@ -35,6 +36,7 @@ namespace ScreenToRTSP.UI
                 _lines.Clear();
                 _currentLine.Clear();
                 _isDirty = false;
+                _cachedSnapshot = string.Empty;
             }
         }
 
@@ -42,6 +44,8 @@ namespace ScreenToRTSP.UI
         {
             lock (_sync)
             {
+                if (_cachedSnapshot != null) return _cachedSnapshot;
+
                 var sb = new StringBuilder(_lines.Count * 64);
                 foreach (var line in _lines)
                 {
@@ -51,7 +55,8 @@ namespace ScreenToRTSP.UI
                 {
                     sb.Append(_currentLine);
                 }
-                return sb.ToString();
+                _cachedSnapshot = sb.ToString();
+                return _cachedSnapshot;
             }
         }
 
@@ -106,6 +111,7 @@ namespace ScreenToRTSP.UI
                 }
 
                 _isDirty = true;
+                _cachedSnapshot = null;
                 long now = Environment.TickCount64;
                 if (!_uiUpdatePending && (now - _lastUiFlushTick) >= 200)
                 {

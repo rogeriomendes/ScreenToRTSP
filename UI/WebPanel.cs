@@ -110,14 +110,7 @@ namespace ScreenToRTSP.UI
                             var request = context.Request;
                             var response = context.Response;
 
-                            bool authRequired = false;
-                            string reqUser = "", reqPass = "";
-                            form.InvokeSafe(() =>
-                            {
-                                authRequired = form.chkAuth.IsOn;
-                                reqUser = form.txtUsername.Text;
-                                reqPass = string.IsNullOrEmpty(form.txtPassword.Password) ? form.currentPassword : form.txtPassword.Password;
-                            });
+                            var (authRequired, reqUser, reqPass) = form.GetWebAuthSnapshot();
 
                             if (authRequired)
                             {
@@ -299,7 +292,7 @@ namespace ScreenToRTSP.UI
                             string html = $@"<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>
                                 <link rel='icon' type='image/png' href=""/icon.png"">
                                 <title>{(isTransmitting ? $"● [{statusText}] " : "")}{LanguageManager.Get("AppTitle")}</title>
-                                <style>{ScreenToRTSP.UI.Web.WebPanelStyles.GetCss()}</style>
+                                <link rel='stylesheet' href='/styles.css'>
                                 {ScreenToRTSP.UI.Web.WebPanelScripts.GetHeadScripts(isTransmitting)}
                                 </head><body class='theme-{curThemeStr.ToLower()}'>
                                 

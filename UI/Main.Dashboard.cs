@@ -209,7 +209,7 @@ namespace ScreenToRTSP
                 _cachedCrashLength = info.Length;
                 _cachedCrashWriteUtc = info.LastWriteTimeUtc;
                 _cachedCrashLang = lang;
-                _cachedCrashText = DashboardFormatter.ParseRecentCrashLines(File.ReadAllLines(path), LanguageManager.Get("DashNoCrash"));
+                _cachedCrashText = DashboardFormatter.ParseRecentCrashLines(DashboardFormatter.ReadTailLines(path), LanguageManager.Get("DashNoCrash"));
                 return _cachedCrashText;
             }
             catch (Exception ex)

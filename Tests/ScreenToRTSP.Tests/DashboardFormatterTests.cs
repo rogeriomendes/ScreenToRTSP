@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using ScreenToRTSP.Core;
 using Xunit;
 
@@ -62,6 +63,30 @@ namespace ScreenToRTSP.Tests
 
             string result = DashboardFormatter.ParseRecentCrashLines(lines, "No exceptions");
             Assert.Equal("No exceptions", result);
+        }
+
+        [Fact]
+        public void ReadTailLines_ReadsOnlyTailOfLargeFile()
+        {
+            string tempFile = Path.GetTempFileName();
+            try
+            {
+                using (var sw = new StreamWriter(tempFile))
+                {
+                    for (int i = 0; i < 500; i++)
+                    {
+                        sw.WriteLine($"[2026-12-10 10:00:{i % 60:D2}] Line {i} padding data for tail test");
+                    }
+                }
+
+                string[] tail = DashboardFormatter.ReadTailLines(tempFile, maxBytes: 512);
+                Assert.True(tail.Length < 500);
+                Assert.Contains(tail, line => line.Contains("Line 499"));
+            }
+            finally
+            {
+                if (File.Exists(tempFile)) File.Delete(tempFile);
+            }
         }
     }
 }

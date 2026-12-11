@@ -274,6 +274,7 @@ namespace ScreenToRTSP
             {
                 txtUsername.IsEnabled = chkAuth.IsOn;
                 txtPassword.IsEnabled = chkAuth.IsOn;
+                RefreshWebAuthCache();
                 TriggerAutoSave();
             };
 
