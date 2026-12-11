@@ -1,0 +1,61 @@
+<UserControl
+    x:Class="ScreenToRTSP.UI.Pages.ConfigPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="6" Padding="0,0,0,12">
+            <StackPanel Spacing="2" Margin="0,0,0,10">
+                <TextBlock
+                    x:Name="HeaderConfig"
+                    x:FieldModifier="internal"
+                    Text="Configurações"
+                    Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    x:Name="SubtitleConfig"
+                    x:FieldModifier="internal"
+                    Text="Idioma, tema visual e painel web de controle remoto."
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <controls:SettingsCard x:Name="CardLanguage" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xF2B7;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="cmbLanguage" x:FieldModifier="internal" MinWidth="220" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Name="CardTheme" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE790;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="cmbTheme" x:FieldModifier="internal" MinWidth="220" />
+            </controls:SettingsCard>
+
+            <controls:SettingsExpander x:Name="ExpanderWebServer" x:FieldModifier="internal" IsExpanded="True">
+                <controls:SettingsExpander.HeaderIcon>
+                    <FontIcon Glyph="&#xE774;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsExpander.HeaderIcon>
+                <ToggleSwitch x:Name="chkWebServer" x:FieldModifier="internal" OnContent="" OffContent="" MinWidth="0" />
+                <controls:SettingsExpander.Items>
+                    <controls:SettingsCard x:Name="CardWebPort" x:FieldModifier="internal">
+                        <TextBox x:Name="txtWebPort" x:FieldModifier="internal" Text="8889" MinWidth="180" />
+                    </controls:SettingsCard>
+                    <controls:SettingsCard x:Name="CardWebAction" x:FieldModifier="internal">
+                        <controls:SettingsCard.Header>
+                            <TextBlock x:Name="lblWebUrl" x:FieldModifier="internal" IsTextSelectionEnabled="True" FontFamily="Consolas" />
+                        </controls:SettingsCard.Header>
+                        <Button x:Name="btnCopyWeb" x:FieldModifier="internal" Visibility="Collapsed" Style="{StaticResource AccentButtonStyle}" CornerRadius="16">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE8A7;" FontSize="14" />
+                                <TextBlock x:Name="LblBtnOpenWeb" x:FieldModifier="internal" Text="Abrir Painel Web" />
+                            </StackPanel>
+                        </Button>
+                    </controls:SettingsCard>
+                </controls:SettingsExpander.Items>
+            </controls:SettingsExpander>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

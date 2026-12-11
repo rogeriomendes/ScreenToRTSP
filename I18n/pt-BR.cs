@@ -163,7 +163,10 @@ namespace ScreenToRTSP.I18n
             {"DashNoResponse", "sem resposta"},
             {"DashScheduleWindow", "Janela diária: {0} até {1}. O watchdog controla a transmissão conforme o horário."},
             {"DashLastUpdated", "Última atualização"},
-            {"DashCrashReadError", "Falha ao ler crash.log"}
+            {"DashCrashReadError", "Falha ao ler crash.log"},
+            {"DashDiagFfmpegTitle", "FFMPEG · CAPTURA E CODIFICAÇÃO"},
+            {"DashDiagMtxTitle", "MEDIAMTX · SERVIDOR RTSP"},
+            {"DashDiagRtspTitle", "RTSP · DISPONIBILIDADE E CLIENTES"}
         };
     }
 }

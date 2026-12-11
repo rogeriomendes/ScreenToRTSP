@@ -1,0 +1,66 @@
+<UserControl
+    x:Class="ScreenToRTSP.UI.Pages.VideoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:CommunityToolkit.WinUI.Controls">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="6" Padding="0,0,0,12">
+            <StackPanel Spacing="2" Margin="0,0,0,10">
+                <TextBlock
+                    x:Name="HeaderVideo"
+                    x:FieldModifier="internal"
+                    Text="Vídeo"
+                    Style="{StaticResource TitleTextBlockStyle}" />
+                <TextBlock
+                    x:Name="SubtitleVideo"
+                    x:FieldModifier="internal"
+                    Text="Configurações de captura de tela, codificador, qualidade e taxa de quadros."
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <controls:SettingsCard x:Name="CardMonitor" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7F4;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="cmbMonitor" x:FieldModifier="internal" MinWidth="220" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Name="CardEncoder" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE950;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="cmbEncoder" x:FieldModifier="internal" MinWidth="220" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Name="CardQuality" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE7F8;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="cmbQuality" x:FieldModifier="internal" MinWidth="220" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Name="CardFps" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xEC4A;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ComboBox x:Name="cmbFps" x:FieldModifier="internal" MinWidth="220" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Name="CardDualStream" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8A9;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="chkDualStream" x:FieldModifier="internal" IsOn="True" OnContent="" OffContent="" MinWidth="0" />
+            </controls:SettingsCard>
+
+            <controls:SettingsCard x:Name="CardMouseCursor" x:FieldModifier="internal">
+                <controls:SettingsCard.HeaderIcon>
+                    <FontIcon Glyph="&#xE8B0;" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                </controls:SettingsCard.HeaderIcon>
+                <ToggleSwitch x:Name="chkMouseCursor" x:FieldModifier="internal" IsOn="True" OnContent="" OffContent="" MinWidth="0" />
+            </controls:SettingsCard>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
