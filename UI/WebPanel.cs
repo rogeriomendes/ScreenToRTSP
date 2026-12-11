@@ -208,18 +208,9 @@ namespace ScreenToRTSP.UI
 
                             if (request.Url.AbsolutePath == "/api/state")
                             {
-                                bool isTx = false;
-                                string lUrl = "", lLowUrl = "";
-                                bool dOn = false;
-                                form.InvokeSafe(() =>
-                                {
-                                    isTx = form.isTransmitting;
-                                    lUrl = form.currentLanUrl ?? "";
-                                    lLowUrl = form.currentLanLowUrl ?? "";
-                                    dOn = form.chkDualStream.IsOn;
-                                });
-
-                                string json = $"{{\"isTransmitting\":{(isTx ? "true" : "false")},\"lanUrl\":\"{lUrl.Replace("\\", "\\\\")}\",\"lanLowUrl\":\"{lLowUrl.Replace("\\", "\\\\")}\",\"dualOn\":{(dOn ? "true" : "false")}}}";
+                                Main.DashboardSnapshot snap = null;
+                                form.InvokeSafe(() => snap = form.BuildDashboardSnapshot());
+                                string json = System.Text.Json.JsonSerializer.Serialize(snap ?? new Main.DashboardSnapshot());
                                 byte[] jBuf = Encoding.UTF8.GetBytes(json);
                                 response.ContentType = "application/json; charset=utf-8";
                                 response.ContentLength64 = jBuf.Length;
@@ -867,6 +858,52 @@ namespace ScreenToRTSP.UI
                                         color: #ef4444;
                                         font-weight: 700;
                                     }}
+                                    /* Dashboard Cards (matching native WinUI 3 Dashboard) */
+                                    .dash-stack {{ display: flex; flex-direction: column; gap: 10px; }}
+                                    .dash-header {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }}
+                                    .dash-subtitle {{ font-size: 13px; color: var(--text-secondary); margin-top: 2px; }}
+                                    .dash-card {{
+                                        background: var(--bg-card);
+                                        border: 1px solid var(--border-card);
+                                        border-radius: 4px;
+                                        padding: 16px;
+                                    }}
+                                    .dash-card-header {{ display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }}
+                                    .dash-card-title-row {{ display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; color: var(--text-primary); }}
+                                    .dash-box {{
+                                        background: rgba(128,128,128,0.08);
+                                        border: 1px solid var(--border-card);
+                                        border-radius: 4px;
+                                        padding: 10px 12px;
+                                        font-family: Consolas, monospace;
+                                        font-size: 12px;
+                                        line-height: 1.5;
+                                        color: var(--text-secondary);
+                                        word-break: break-word;
+                                    }}
+                                    .dash-link-row {{
+                                        display: flex;
+                                        align-items: center;
+                                        justify-content: space-between;
+                                        gap: 12px;
+                                        flex-wrap: wrap;
+                                    }}
+                                    .dash-link-row + .dash-link-row {{ margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-card); }}
+                                    .dash-grid-3 {{
+                                        display: grid;
+                                        grid-template-columns: repeat(3, minmax(0, 1fr));
+                                        gap: 10px;
+                                    }}
+                                    .dash-diag-grid {{
+                                        display: grid;
+                                        grid-template-columns: repeat(3, minmax(0, 1fr));
+                                        gap: 10px;
+                                    }}
+                                    .dash-stat-label {{ font-size: 11px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.4px; }}
+                                    .dash-stat-value-row {{ display: flex; align-items: center; gap: 8px; margin: 6px 0 4px; font-size: 18px; font-weight: 600; color: var(--text-primary); }}
+                                    .dash-dot {{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }}
+                                    .dash-muted {{ font-size: 11.5px; color: var(--text-secondary); }}
+                                    .dash-pre {{ margin: 0; font-family: Consolas, monospace; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; color: var(--text-secondary); line-height: 1.45; }}
 
                                     /* Controls inside cards */
                                     .card-select, .card-input {{
@@ -1458,6 +1495,9 @@ namespace ScreenToRTSP.UI
                                             margin-left: 8px;
                                             padding-left: 8px;
                                         }}
+                                        .dash-grid-3, .dash-diag-grid {{
+                                            grid-template-columns: 1fr;
+                                        }}
                                     }}
                                 </style>
                                 <script>
@@ -1493,7 +1533,61 @@ namespace ScreenToRTSP.UI
                                         }}).catch(()=>{{}});
                                     }}, 2000);
                                     
-                                    // Polling de logs
+                                    // Polling de logs e dashboard
+                                    function dashDotColor(state) {{
+                                        return state === 'running' ? '#22c55e' : (state === 'warning' ? '#eab308' : '#e11d48');
+                                    }}
+                                    function refreshWebDashboard() {{
+                                        fetch('/api/state').then(r => r.json()).then(d => {{
+                                            var el;
+                                            if ((el = document.getElementById('dash-stream-dot'))) el.style.background = dashDotColor(d.streamState);
+                                            if ((el = document.getElementById('dash-ctrl-dot'))) el.style.background = d.isTransmitting ? '#22c55e' : '#e11d48';
+                                            if ((el = document.getElementById('dash-ctrl-status'))) el.textContent = '{LanguageManager.Get("StatusPrefix")}' + (d.isTransmitting ? '{LanguageManager.Get("StatusRunning")}' : '{LanguageManager.Get("StatusStopped")}');
+                                            if ((el = document.getElementById('dash-stream-status'))) el.textContent = d.streamStatus || '';
+                                            if ((el = document.getElementById('dash-ffmpeg-dot'))) el.style.background = d.ffmpegRunning ? '#22c55e' : '#e11d48';
+                                            if ((el = document.getElementById('dash-ffmpeg-status'))) el.textContent = d.ffmpegStatus || '';
+                                            if ((el = document.getElementById('dash-ffmpeg-details'))) el.textContent = d.ffmpegDetails || '';
+                                            if ((el = document.getElementById('dash-mtx-dot'))) el.style.background = d.mtxRunning ? '#22c55e' : '#e11d48';
+                                            if ((el = document.getElementById('dash-mtx-status'))) el.textContent = d.mtxStatus || '';
+                                            if ((el = document.getElementById('dash-mtx-details'))) el.textContent = d.mtxDetails || '';
+                                            if ((el = document.getElementById('dash-ffmpeg-diag'))) el.textContent = d.ffmpegDiagnostics || '';
+                                            if ((el = document.getElementById('dash-mtx-diag'))) el.textContent = d.mtxDiagnostics || '';
+                                            if ((el = document.getElementById('dash-rtsp-diag'))) el.textContent = d.rtspDiagnostics || '';
+                                            if ((el = document.getElementById('dash-sched-status'))) el.textContent = d.scheduleStatus || '';
+                                            if ((el = document.getElementById('dash-sched-details'))) el.textContent = d.scheduleDetails || '';
+                                            if ((el = document.getElementById('dash-last-updated'))) el.textContent = d.lastUpdated || '';
+                                            if ((el = document.getElementById('dash-critical-events'))) el.textContent = d.criticalEvents || '';
+                                            var linksBox = document.getElementById('dash-links-box');
+                                            if (linksBox) {{
+                                                if (!d.isTransmitting) {{
+                                                    linksBox.textContent = '{LanguageManager.Get("StatusWaitingLinks")}';
+                                                }} else {{
+                                                    linksBox.innerHTML = '';
+                                                    function appendLinkRow(label, url, btnLabel) {{
+                                                        var row = document.createElement('div');
+                                                        row.className = 'dash-link-row';
+                                                        var span = document.createElement('span');
+                                                        var b = document.createElement('b');
+                                                        b.textContent = label + ': ';
+                                                        span.appendChild(b);
+                                                        span.appendChild(document.createTextNode(url));
+                                                        var btn = document.createElement('button');
+                                                        btn.type = 'button';
+                                                        btn.className = 'btn-copy';
+                                                        btn.textContent = '📋 ' + btnLabel;
+                                                        btn.addEventListener('click', function() {{ copyText(url); }});
+                                                        row.appendChild(span);
+                                                        row.appendChild(btn);
+                                                        linksBox.appendChild(row);
+                                                    }}
+                                                    appendLinkRow('{LanguageManager.Get("BtnCopyLan")}', d.lanUrl || '', '{LanguageManager.Get("BtnCopyLan")}');
+                                                    if (d.dualOn && d.lanLowUrl) {{
+                                                        appendLinkRow('{LanguageManager.Get("BtnCopyLocal")}', d.lanLowUrl, '{LanguageManager.Get("BtnCopyLocal")}');
+                                                    }}
+                                                }}
+                                            }}
+                                        }}).catch(()=>{{}});
+                                    }}
                                     setInterval(function() {{
                                         var logsTab = document.getElementById('tab-logs');
                                         if(logsTab && logsTab.style.display === 'block') {{
@@ -1504,6 +1598,10 @@ namespace ScreenToRTSP.UI
                                                     ta.scrollTop = ta.scrollHeight;
                                                 }}
                                             }}).catch(()=>{{}});
+                                        }}
+                                        var dashTab = document.getElementById('tab-dashboard');
+                                        if(dashTab && dashTab.style.display === 'block') {{
+                                            refreshWebDashboard();
                                         }}
                                     }}, 1000);
                                 </script>
@@ -1528,13 +1626,17 @@ namespace ScreenToRTSP.UI
                                     <div class='app-main'>
                                         <!-- Left Sidebar -->
                                         <nav class='app-sidebar'>
-                                            <button type='button' class='nav-item active' onclick=""openTab(event, 'tab-video')"">
-                                                <span class='nav-icon'>🎥</span>
-                                                <span class='nav-label'>{LanguageManager.Get("TabVideo")}</span>
+                                            <button type='button' class='nav-item active' onclick=""openTab(event, 'tab-dashboard')"">
+                                                <span class='nav-icon'>🏠</span>
+                                                <span class='nav-label'>{LanguageManager.Get("TabDashboard")}</span>
                                             </button>
                                             <button type='button' class='nav-item' onclick=""openTab(event, 'tab-preview')"">
                                                 <span class='nav-icon'>📺</span>
                                                 <span class='nav-label'>{LanguageManager.Get("TabPreview")}</span>
+                                            </button>
+                                            <button type='button' class='nav-item' onclick=""openTab(event, 'tab-video')"">
+                                                <span class='nav-icon'>🎥</span>
+                                                <span class='nav-label'>{LanguageManager.Get("TabVideo")}</span>
                                             </button>
                                             <button type='button' class='nav-item' onclick=""openTab(event, 'tab-rede')"">
                                                 <span class='nav-icon'>🌐</span>
@@ -1566,6 +1668,105 @@ namespace ScreenToRTSP.UI
                                                 
                                                 <div id='save-status-saving' class='save-indicator' style='display:none;'>{LanguageManager.Get("MsgSaving")}</div>
                                                 <div id='save-status' class='save-indicator' style='display:none;'>✔ {LanguageManager.Get("MsgSaved")}</div>
+
+                                                <!-- Tab Dashboard -->
+                                                <div id='tab-dashboard' class='tabcontent'>
+                                                    <div class='dash-stack'>
+                                                        <div class='dash-header'>
+                                                            <div>
+                                                                <h2 class='page-title' style='margin-bottom:0;'>{LanguageManager.Get("DashTitle")}</h2>
+                                                                <div class='dash-subtitle'>{LanguageManager.Get("DashSubtitle")}</div>
+                                                            </div>
+                                                            <button type='button' class='btn-copy' onclick='refreshWebDashboard()'>🔄 {LanguageManager.Get("DashRefresh")}</button>
+                                                        </div>
+
+                                                        <div class='dash-card'>
+                                                            <div class='dash-card-header'>
+                                                                <div>
+                                                                    <div class='dash-card-title-row'><span>📡</span><span>{LanguageManager.Get("DashControlsTitle")}</span></div>
+                                                                    <div style='display:flex; align-items:center; gap:8px; margin-top:6px; font-weight:600; font-size:14px;'>
+                                                                        <span id='dash-ctrl-dot' class='dash-dot' style='background:{statusDotColor};'></span>
+                                                                        <span id='dash-ctrl-status'>{LanguageManager.Get("StatusPrefix")}{statusText}</span>
+                                                                    </div>
+                                                                </div>
+                                                                <button type='button' class='{btnClass}' onclick=""submitAction('{btnAction}')"">{btnText}</button>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class='dash-card'>
+                                                            <div class='dash-card-title-row' style='margin-bottom:10px;'><span>🔗</span><span>{LanguageManager.Get("DashLinksTitle")}</span></div>
+                                                            <div id='dash-links-box' class='dash-box'>
+                                                                {(isTransmitting
+                                                                    ? $@"<div class='dash-link-row'><span><b>{LanguageManager.Get("BtnCopyLan")}:</b> {lanUrl}</span><button type='button' class='btn-copy' onclick=""copyText('{lanUrl}')"">📋 {LanguageManager.Get("BtnCopyLan")}</button></div>" +
+                                                                      (dualOn ? $@"<div class='dash-link-row'><span><b>{LanguageManager.Get("BtnCopyLocal")}:</b> {lanLowUrl}</span><button type='button' class='btn-copy' onclick=""copyText('{lanLowUrl}')"">📋 {LanguageManager.Get("BtnCopyLocal")}</button></div>" : "")
+                                                                    : LanguageManager.Get("StatusWaitingLinks"))}
+                                                            </div>
+                                                        </div>
+
+                                                        <div class='dash-grid-3'>
+                                                            <div class='dash-card'>
+                                                                <div class='dash-stat-label'>{LanguageManager.Get("DashControlsTitle").ToUpperInvariant()}</div>
+                                                                <div class='dash-stat-value-row'>
+                                                                    <span id='dash-stream-dot' class='dash-dot' style='background:{statusDotColor};'></span>
+                                                                    <span id='dash-stream-status'>{statusText}</span>
+                                                                </div>
+                                                                <div class='dash-muted'>{LanguageManager.Get("DashStateCurrent")}</div>
+                                                            </div>
+                                                            <div class='dash-card'>
+                                                                <div class='dash-stat-label'>FFMPEG</div>
+                                                                <div class='dash-stat-value-row'>
+                                                                    <span id='dash-ffmpeg-dot' class='dash-dot' style='background:{statusDotColor};'></span>
+                                                                    <span id='dash-ffmpeg-status'>{(isTransmitting ? LanguageManager.Get("DashProcActive") : LanguageManager.Get("DashProcStopped"))}</span>
+                                                                </div>
+                                                                <div id='dash-ffmpeg-details' class='dash-muted'>{LanguageManager.Get("DashEncoderDesc")}</div>
+                                                            </div>
+                                                            <div class='dash-card'>
+                                                                <div class='dash-stat-label'>MEDIAMTX</div>
+                                                                <div class='dash-stat-value-row'>
+                                                                    <span id='dash-mtx-dot' class='dash-dot' style='background:{statusDotColor};'></span>
+                                                                    <span id='dash-mtx-status'>{(isTransmitting ? LanguageManager.Get("DashProcActive") : LanguageManager.Get("DashProcStopped"))}</span>
+                                                                </div>
+                                                                <div id='dash-mtx-details' class='dash-muted'>{LanguageManager.Get("DashRtspDesc")}</div>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class='dash-card'>
+                                                            <div class='dash-card-title-row' style='margin-bottom:10px;'><span>🩺</span><span>{LanguageManager.Get("DashDiagnosticsTitle")}</span></div>
+                                                            <div class='dash-diag-grid'>
+                                                                <div class='dash-box'>
+                                                                    <div class='dash-stat-label' style='margin-bottom:6px;'>FFMPEG · CAPTURA E CODIFICAÇÃO</div>
+                                                                    <pre id='dash-ffmpeg-diag' class='dash-pre'>--</pre>
+                                                                </div>
+                                                                <div class='dash-box'>
+                                                                    <div class='dash-stat-label' style='margin-bottom:6px;'>MEDIAMTX · SERVIDOR RTSP</div>
+                                                                    <pre id='dash-mtx-diag' class='dash-pre'>--</pre>
+                                                                </div>
+                                                                <div class='dash-box'>
+                                                                    <div class='dash-stat-label' style='margin-bottom:6px;'>RTSP · DISPONIBILIDADE E CLIENTES</div>
+                                                                    <pre id='dash-rtsp-diag' class='dash-pre'>--</pre>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class='dash-card'>
+                                                            <div class='dash-card-header' style='margin-bottom:8px;'>
+                                                                <div class='dash-card-title-row'><span>⏱️</span><span>{LanguageManager.Get("DashScheduleTitle")}</span></div>
+                                                                <span id='dash-sched-status' class='dash-muted'>{LanguageManager.Get("DashScheduleOff")}</span>
+                                                            </div>
+                                                            <div id='dash-sched-details' class='dash-muted'>{LanguageManager.Get("DashScheduleManual")}</div>
+                                                            <div id='dash-last-updated' class='dash-muted' style='margin-top:6px; opacity:0.8;'>--</div>
+                                                        </div>
+
+                                                        <div class='dash-card'>
+                                                            <div class='dash-card-header' style='margin-bottom:10px;'>
+                                                                <div class='dash-card-title-row'><span>📄</span><span>{LanguageManager.Get("DashCriticalTitle")}</span></div>
+                                                                <button type='button' class='btn-copy' onclick=""openTabByName('tab-logs')"">{LanguageManager.Get("DashOpenLogs")}</button>
+                                                            </div>
+                                                            <pre id='dash-critical-events' class='dash-box dash-pre'>{LanguageManager.Get("DashNoCrash")}</pre>
+                                                            <div class='dash-muted' style='margin-top:8px;'>{LanguageManager.Get("DashCrashHint")}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
 
                                                 <!-- Tab Video -->
                                                 <div id='tab-video' class='tabcontent'>
@@ -1686,7 +1887,7 @@ namespace ScreenToRTSP.UI
                                                         <div class='preview-empty-icon'>📺</div>
                                                         <h3 class='preview-empty-title'>{LanguageManager.Get("PreviewEmptyTitle")}</h3>
                                                         <p class='preview-empty-desc'>{LanguageManager.Get("PreviewEmptyDesc")}</p>
-                                                        <button type='button' class='btn-start-stream' onclick=""document.querySelector('.actions-area form button').click()"">▶ {LanguageManager.Get("BtnStart")}</button>
+                                                        <button type='button' class='btn-start-stream' onclick=""submitAction('start')"">▶ {LanguageManager.Get("BtnStart")}</button>
                                                     </div>")}
                                                 </div>
 
@@ -1956,26 +2157,6 @@ namespace ScreenToRTSP.UI
                                             </div>
                                         </main>
                                     </div>
-
-                                    <!-- Fixed Bottom Bar -->
-                                    <footer class='app-bottombar'>
-                                        <div class='status-indicator'>
-                                            <span class='status-dot' style='background:{statusDotColor};'></span>
-                                            <span>{LanguageManager.Get("StatusPrefix")}<b>{statusText}</b></span>
-                                        </div>
-                                        
-                                        <div class='links-area'>
-                                            {linksHtml}
-                                        </div>
-
-                                        <div class='actions-area'>
-                                            {copyBtnsHtml}
-                                            <form method='POST' style='display:inline-block; margin:0;'>
-                                                <input type='hidden' name='action' value='{btnAction}'/>
-                                                <button class='{btnClass}' title='{(isTransmitting ? LanguageManager.Get("TipBtnStop") : LanguageManager.Get("TipBtnStart"))}'>{btnText}</button>
-                                            </form>
-                                        </div>
-                                    </footer>
                                 </div>
                                 <script>
                                 function submitAction(act) {{
@@ -2000,10 +2181,11 @@ namespace ScreenToRTSP.UI
                                 
                                 document.addEventListener('DOMContentLoaded', function() {{
                                     let hash = window.location.hash.substring(1);
-                                    if (!hash) hash = 'tab-video';
+                                    if (!hash) hash = 'tab-dashboard';
                                     let tabBtn = document.querySelector('.nav-item[onclick*=""' + hash + '""]');
                                     if (tabBtn) tabBtn.click();
                                     else document.querySelector('.nav-item').click();
+                                    refreshWebDashboard();
 
                                     const form = document.getElementById('configForm');
                                     const inputs = form.querySelectorAll('input, select');

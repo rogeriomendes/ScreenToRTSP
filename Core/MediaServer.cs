@@ -17,6 +17,7 @@ namespace ScreenToRTSP.Core
         private bool disposed;
         private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
         private readonly RtspHealthMonitor rtspHealthMonitor = new RtspHealthMonitor();
+        private readonly ProcessResourceMonitor resourceMonitor = new ProcessResourceMonitor();
         public RtspHealthSnapshot RtspHealth { get; private set; }
         private int? controlApiPort;
 
@@ -35,6 +36,8 @@ namespace ScreenToRTSP.Core
 
         public StreamProcessHealth FfmpegHealth => healthTracker.GetSnapshot(StreamProcessKind.Ffmpeg);
         public StreamProcessHealth MediaMtxHealth => healthTracker.GetSnapshot(StreamProcessKind.MediaMtx);
+        public ProcessResourceUsage SampleFfmpegResources() => resourceMonitor.Sample(ffmpegProcess, isFfmpeg: true);
+        public ProcessResourceUsage SampleMediaMtxResources() => resourceMonitor.Sample(mediamtxProcess, isFfmpeg: false);
         public string ActiveCaptureBackend { get; private set; } = "—";
         public string CaptureFallbackReason { get; private set; }
         private string _cachedLocalIp;

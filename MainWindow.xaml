@@ -137,13 +137,13 @@
                         <StackPanel Spacing="10" Padding="0,0,12,12">
                             <Grid x:Name="DashboardHeaderGrid" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,4">
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Visão geral" Style="{StaticResource TitleTextBlockStyle}" />
-                                    <TextBlock Text="Monitoramento do serviço de transmissão" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="LblDashTitle" Text="Visão geral" Style="{StaticResource TitleTextBlockStyle}" />
+                                    <TextBlock x:Name="LblDashSubtitle" Text="Monitoramento do serviço de transmissão" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Button x:Name="BtnDashboardRefresh" Grid.Column="1" Click="DashboardRefresh_Click" CornerRadius="18" Padding="14,8" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE72C;" FontSize="13" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
-                                        <TextBlock Text="Atualizar" />
+                                        <TextBlock x:Name="LblDashRefresh" Text="Atualizar" />
                                     </StackPanel>
                                 </Button>
                             </Grid>
@@ -156,7 +156,7 @@
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" VerticalAlignment="Center">
                                         <FontIcon Grid.Column="0" Glyph="&#xE93E;" FontSize="18" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                            <TextBlock Text="Controles da transmissão" FontWeight="SemiBold" />
+                                            <TextBlock x:Name="LblDashControlsTitle" Text="Controles da transmissão" FontWeight="SemiBold" />
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#E11D48" VerticalAlignment="Center" />
                                                 <TextBlock x:Name="lblStatus" Text="Status: Aguardando" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -180,7 +180,7 @@
                                 <StackPanel Spacing="10">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                         <FontIcon Grid.Column="0" Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="Links da transmissão" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="LblDashLinksTitle" Grid.Column="1" Text="Links da transmissão" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     </Grid>
                                     <Border Background="{ThemeResource ControlFillColorTertiaryBrush}"
                                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -221,14 +221,14 @@
                                 <Border x:Name="CardStatusStream" Grid.Row="0" Grid.Column="0" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="14,12" MinHeight="104">
                                     <StackPanel Spacing="5">
                                         <Grid ColumnDefinitions="*,Auto">
-                                            <TextBlock Text="TRANSMISSÃO" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="LblDashStreamCardTitle" Text="TRANSMISSÃO" FontSize="11" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                             <FontIcon Grid.Column="1" Glyph="&#xE93E;" FontSize="14" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                         </Grid>
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Ellipse x:Name="DashboardStreamDot" Width="9" Height="9" Fill="#E11D48" VerticalAlignment="Center" />
                                             <TextBlock x:Name="DashboardStreamStatus" Text="Parada" FontSize="18" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock Text="Estado atual" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock x:Name="LblDashStateCurrent" Text="Estado atual" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </StackPanel>
                                 </Border>
                                 <Border x:Name="CardStatusFfmpeg" Grid.Row="0" Grid.Column="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="14,12" MinHeight="104">
@@ -263,7 +263,7 @@
                                 <StackPanel Spacing="12">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                                         <FontIcon Glyph="&#xE9D9;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="Detalhes técnicos" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="LblDashDiagnosticsTitle" Grid.Column="1" Text="Diagnóstico dos serviços" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     </Grid>
                                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="18">
                                         <StackPanel Spacing="5">
@@ -286,7 +286,7 @@
                                 <StackPanel Spacing="8">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                         <FontIcon Grid.Column="0" Glyph="&#xE823;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="Agendamento" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="LblDashScheduleTitle" Grid.Column="1" Text="Agendamento" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <TextBlock x:Name="DashboardScheduleStatus" Grid.Column="2" Text="Desativado" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     </Grid>
                                     <TextBlock x:Name="DashboardScheduleDetails" Text="A transmissão é controlada manualmente." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -298,9 +298,9 @@
                                 <StackPanel Spacing="10">
                                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
                                         <FontIcon Grid.Column="0" Glyph="&#xE756;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="Eventos críticos recentes" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="LblDashCriticalTitle" Grid.Column="1" Text="Eventos críticos recentes" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <Button Grid.Column="2" Click="DashboardOpenLogs_Click" Padding="12,6" CornerRadius="16">
-                                            <TextBlock Text="Abrir logs" />
+                                            <TextBlock x:Name="LblDashOpenLogs" Text="Abrir logs" />
                                         </Button>
                                     </Grid>
                                     <Border Background="{ThemeResource ControlFillColorTertiaryBrush}"
@@ -311,7 +311,7 @@
                                                    FontFamily="Cascadia Mono, Consolas" FontSize="12"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Border>
-                                    <TextBlock Text="Exibe exceções registradas em crash.log. Encerramentos normais não são classificados como falha."
+                                    <TextBlock x:Name="LblDashCrashHint" Text="Exibe exceções registradas em crash.log. Encerramentos normais não são classificados como falha."
                                                FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
