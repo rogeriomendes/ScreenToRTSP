@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -417,7 +417,7 @@ namespace ScreenToRTSP
             rtspHealthTimer.Interval = TimeSpan.FromSeconds(3);
             rtspHealthTimer.Tick += async (s, e) =>
             {
-                if (rtspCheckInProgress || mediaServer == null) return;
+                if (!isTransmitting || rtspCheckInProgress || mediaServer == null) return;
                 rtspCheckInProgress = true;
                 try
                 {
@@ -559,6 +559,7 @@ namespace ScreenToRTSP
                     presenter.Restore();
                 }
                 this.Activate();
+                RefreshDashboard();
             }
             catch { }
         }

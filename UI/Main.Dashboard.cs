@@ -180,13 +180,37 @@ namespace ScreenToRTSP
                 (rtspHealth.ApiAvailable ? string.Empty : $"\n{LanguageManager.Get("DashLocalApi")}: " + (rtspHealth.Error ?? LanguageManager.Get("DashNoResponse")));
         }
 
+        private static DateTime _cachedCrashWriteUtc;
+        private static long _cachedCrashLength = -1;
+        private static string _cachedCrashLang;
+        private static string _cachedCrashText;
+
         private static string ReadRecentCrashEvents()
         {
             try
             {
                 string path = Path.Combine(MonitorHelper.AppDir, "crash.log");
-                if (!File.Exists(path)) return LanguageManager.Get("DashNoCrash");
-                return DashboardFormatter.ParseRecentCrashLines(File.ReadAllLines(path), LanguageManager.Get("DashNoCrash"));
+                if (!File.Exists(path))
+                {
+                    _cachedCrashLength = -1;
+                    return LanguageManager.Get("DashNoCrash");
+                }
+
+                var info = new FileInfo(path);
+                string lang = LanguageManager.CurrentLangCode;
+                if (_cachedCrashText != null &&
+                    _cachedCrashLength == info.Length &&
+                    _cachedCrashWriteUtc == info.LastWriteTimeUtc &&
+                    _cachedCrashLang == lang)
+                {
+                    return _cachedCrashText;
+                }
+
+                _cachedCrashLength = info.Length;
+                _cachedCrashWriteUtc = info.LastWriteTimeUtc;
+                _cachedCrashLang = lang;
+                _cachedCrashText = DashboardFormatter.ParseRecentCrashLines(File.ReadAllLines(path), LanguageManager.Get("DashNoCrash"));
+                return _cachedCrashText;
             }
             catch (Exception ex)
             {
@@ -196,29 +220,37 @@ namespace ScreenToRTSP
 
         private void RefreshDashboard()
         {
-            if (DashboardStreamStatus == null) return;
+            if (DashboardStreamStatus == null || PageDashboard == null || PageDashboard.Visibility != Visibility.Visible) return;
+            if (_appWindow != null && !_appWindow.IsVisible) return;
+
             _brushRunning ??= new SolidColorBrush(Color.FromArgb(255, 34, 197, 94));
             _brushStopped ??= new SolidColorBrush(Color.FromArgb(255, 225, 29, 72));
             _brushWarning ??= new SolidColorBrush(Color.FromArgb(255, 234, 179, 8));
 
             var snap = BuildDashboardSnapshot();
-            DashboardStreamStatus.Text = snap.streamStatus;
+            SetTextIfChanged(DashboardStreamStatus, snap.streamStatus);
             DashboardStreamDot.Fill = snap.streamState == "running" ? _brushRunning : (snap.streamState == "warning" ? _brushWarning : _brushStopped);
-            DashboardFfmpegStatus.Text = snap.ffmpegStatus;
+            SetTextIfChanged(DashboardFfmpegStatus, snap.ffmpegStatus);
             if (DashboardFfmpegDot != null) DashboardFfmpegDot.Fill = snap.ffmpegRunning ? _brushRunning : _brushStopped;
-            DashboardMtxStatus.Text = snap.mtxStatus;
+            SetTextIfChanged(DashboardMtxStatus, snap.mtxStatus);
             if (DashboardMtxDot != null) DashboardMtxDot.Fill = snap.mtxRunning ? _brushRunning : _brushStopped;
 
-            if (DashboardFfmpegDetails != null) DashboardFfmpegDetails.Text = snap.ffmpegDetails;
-            if (DashboardFfmpegDiagnostics != null) DashboardFfmpegDiagnostics.Text = snap.ffmpegDiagnostics;
-            if (DashboardMtxDetails != null) DashboardMtxDetails.Text = snap.mtxDetails;
-            if (DashboardMtxDiagnostics != null) DashboardMtxDiagnostics.Text = snap.mtxDiagnostics;
-            if (DashboardRtspDiagnostics != null) DashboardRtspDiagnostics.Text = snap.rtspDiagnostics;
+            SetTextIfChanged(DashboardFfmpegDetails, snap.ffmpegDetails);
+            SetTextIfChanged(DashboardFfmpegDiagnostics, snap.ffmpegDiagnostics);
+            SetTextIfChanged(DashboardMtxDetails, snap.mtxDetails);
+            SetTextIfChanged(DashboardMtxDiagnostics, snap.mtxDiagnostics);
+            SetTextIfChanged(DashboardRtspDiagnostics, snap.rtspDiagnostics);
 
-            DashboardScheduleStatus.Text = snap.scheduleStatus;
-            DashboardScheduleDetails.Text = snap.scheduleDetails;
-            DashboardLastUpdated.Text = snap.lastUpdated;
-            DashboardCriticalEvents.Text = snap.criticalEvents;
+            SetTextIfChanged(DashboardScheduleStatus, snap.scheduleStatus);
+            SetTextIfChanged(DashboardScheduleDetails, snap.scheduleDetails);
+            SetTextIfChanged(DashboardLastUpdated, snap.lastUpdated);
+            SetTextIfChanged(DashboardCriticalEvents, snap.criticalEvents);
+        }
+
+        private static void SetTextIfChanged(Microsoft.UI.Xaml.Controls.TextBlock block, string value)
+        {
+            if (block != null && block.Text != value)
+                block.Text = value;
         }
     }
 }

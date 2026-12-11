@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', function() {{
 }});
 
 setInterval(() => {{
+    if (document.hidden) return;
     fetch('/status').then(r => r.text()).then(t => {{
         if(t.trim() !== '' && t.trim() !== currentState) {{
             window.location.reload();
@@ -93,6 +94,7 @@ function refreshWebDashboard() {{
 }}
 
 setInterval(function() {{
+    if (document.hidden) return;
     var logsTab = document.getElementById('tab-logs');
     if(logsTab && logsTab.style.display === 'block') {{
         fetch('/logs').then(r=>r.text()).then(t=>{{
@@ -108,6 +110,13 @@ setInterval(function() {{
         refreshWebDashboard();
     }}
 }}, 1000);
+
+document.addEventListener('visibilitychange', function() {{
+    if (!document.hidden) {{
+        var dashTab = document.getElementById('tab-dashboard');
+        if (dashTab && dashTab.style.display === 'block') refreshWebDashboard();
+    }}
+}});
 </script>";
 
         public static string GetBodyScripts(string streamName) => $@"<script>
