@@ -11,7 +11,6 @@ namespace ScreenToRTSP.UI
     public class WebPanel
     {
         private Main form;
-        private static byte[] _cachedIconBytes;
 
         public WebPanel(Main form)
         {
@@ -47,15 +46,15 @@ namespace ScreenToRTSP.UI
                         form.webServerThread = new Thread(Loop) { IsBackground = true };
                         form.webServerThread.Start();
                         MonitorHelper.ShowMessage(
-                            "Painel Web iniciado, porém com acesso bloqueado para outros computadores.\n\nPara acessar usando o celular ou outros computadores da rede, feche o aplicativo e abra como 'Executar como Administrador'.",
-                            "Aviso de Permissão",
+                            LanguageManager.Get("WebPermWarningMsg"),
+                            LanguageManager.Get("WebPermWarningTitle"),
                             MonitorHelper.MB_ICONINFORMATION);
                     }
                     catch (Exception ex2)
                     {
                         MonitorHelper.ShowMessage(
-                            $"Não foi possível iniciar o painel Web na porta {portStr}. Ela pode estar em uso ou bloqueada.\nMotivo: " + ex2.Message,
-                            "Erro no Painel Web",
+                            string.Format(LanguageManager.Get("WebErrorMsg"), portStr, ex2.Message),
+                            LanguageManager.Get("WebErrorTitle"),
                             MonitorHelper.MB_ICONWARNING);
                         form.chkWebServer.IsOn = false;
                         form.isWebServerRunning = false;
@@ -64,8 +63,8 @@ namespace ScreenToRTSP.UI
                 else
                 {
                     MonitorHelper.ShowMessage(
-                        $"A porta {portStr} já está em uso ou indisponível.\nPor favor, escolha outra porta e tente novamente.\n\nMotivo: " + ex.Message,
-                        "Porta em Uso",
+                        string.Format(LanguageManager.Get("WebPortInUseMsg"), portStr, ex.Message),
+                        LanguageManager.Get("WebPortInUseTitle"),
                         MonitorHelper.MB_ICONWARNING);
                     form.chkWebServer.IsOn = false;
                     form.isWebServerRunning = false;
@@ -74,8 +73,8 @@ namespace ScreenToRTSP.UI
             catch (Exception ex)
             {
                 MonitorHelper.ShowMessage(
-                    $"Não foi possível iniciar o painel Web na porta {portStr}.\nMotivo: " + ex.Message,
-                    "Erro no Painel Web",
+                    string.Format(LanguageManager.Get("WebErrorMsg"), portStr, ex.Message),
+                    LanguageManager.Get("WebErrorTitle"),
                     MonitorHelper.MB_ICONWARNING);
                 form.chkWebServer.IsOn = false;
                 form.isWebServerRunning = false;
@@ -146,206 +145,7 @@ namespace ScreenToRTSP.UI
                                 }
                             }
 
-                            if (request.Url.AbsolutePath == "/favicon.ico" || request.Url.AbsolutePath == "/icon.png")
-                            {
-                                try
-                                {
-                                    if (_cachedIconBytes == null)
-                                    {
-                                        using (var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("ScreenToRTSP.assets.icon.png"))
-                                        {
-                                            if (stream != null)
-                                            {
-                                                using var ms = new MemoryStream((int)stream.Length);
-                                                stream.CopyTo(ms);
-                                                _cachedIconBytes = ms.ToArray();
-                                            }
-                                        }
-                                    }
-                                    if (_cachedIconBytes != null)
-                                    {
-                                        response.ContentType = "image/png";
-                                        response.ContentLength64 = _cachedIconBytes.Length;
-                                        response.OutputStream.Write(_cachedIconBytes, 0, _cachedIconBytes.Length);
-                                    }
-                                }
-                                catch { }
-                                response.Close();
-                                return;
-                            }
-
-                            if (request.Url.AbsolutePath == "/status")
-                            {
-                                byte[] sBuf = Encoding.UTF8.GetBytes(form.isTransmitting ? "true" : "false");
-                                response.ContentType = "text/plain";
-                                response.ContentLength64 = sBuf.Length;
-                                response.OutputStream.Write(sBuf, 0, sBuf.Length);
-                                response.Close();
-                                return;
-                            }
-
-                            if (request.Url.AbsolutePath == "/logs")
-                            {
-                                string logs = form.LogWriter?.GetSnapshot() ?? "";
-                                byte[] sBuf = Encoding.UTF8.GetBytes(logs);
-                                response.ContentType = "text/plain";
-                                response.ContentLength64 = sBuf.Length;
-                                response.OutputStream.Write(sBuf, 0, sBuf.Length);
-                                response.Close();
-                                return;
-                            }
-
-                            if (request.Url.AbsolutePath == "/clearlogs")
-                            {
-                                form.InvokeSafe(() => form.LogWriter?.Clear());
-                                byte[] cBuf = Encoding.UTF8.GetBytes("ok");
-                                response.ContentType = "text/plain";
-                                response.ContentLength64 = cBuf.Length;
-                                response.OutputStream.Write(cBuf, 0, cBuf.Length);
-                                response.Close();
-                                return;
-                            }
-
-                            if (request.Url.AbsolutePath == "/api/state")
-                            {
-                                Main.DashboardSnapshot snap = null;
-                                form.InvokeSafe(() => snap = form.BuildDashboardSnapshot());
-                                string json = System.Text.Json.JsonSerializer.Serialize(snap ?? new Main.DashboardSnapshot());
-                                byte[] jBuf = Encoding.UTF8.GetBytes(json);
-                                response.ContentType = "application/json; charset=utf-8";
-                                response.ContentLength64 = jBuf.Length;
-                                response.OutputStream.Write(jBuf, 0, jBuf.Length);
-                                response.Close();
-                                return;
-                            }
-
-                            if (request.HttpMethod == "POST")
-                            {
-                                string action = "";
-                                using (var reader = new StreamReader(request.InputStream, request.ContentEncoding))
-                                {
-                                    string body = reader.ReadToEnd();
-                                    var p = new System.Collections.Generic.Dictionary<string, string>();
-                                    foreach (string pair in body.Split('&'))
-                                    {
-                                        var parts = pair.Split('=');
-                                        if (parts.Length == 2) p[parts[0]] = System.Uri.UnescapeDataString(parts[1]).Replace("+", " ");
-                                    }
-                                    if (p.ContainsKey("action")) action = p["action"];
-
-                                    if (action == "check")
-                                    {
-                                        try
-                                        {
-                                            var appTask = Updater.CheckForUpdatesAsync();
-                                            var depTask = DependencyManager.CheckForNewVersionsAsync(true);
-                                            Task.WhenAll(appTask, depTask).GetAwaiter().GetResult();
-                                            bool hasUpdate = Updater.HasAppUpdate || DependencyManager.HasUpdateAvailable;
-                                            action = hasUpdate ? "hasupdate" : "noupdate";
-                                        }
-                                        catch
-                                        {
-                                            action = "checkerror";
-                                        }
-                                    }
-
-                                    if (action == "update")
-                                    {
-                                        bool wasTransmitting = false;
-                                        form.InvokeSafe(() =>
-                                        {
-                                            wasTransmitting = form.isTransmitting;
-                                            if (wasTransmitting) form.StopClick();
-                                        });
-
-                                        DependencyManager.CheckAndDownloadDependencies(true);
-                                        DependencyManager.CheckForNewVersionsAsync().GetAwaiter().GetResult();
-
-                                        if (wasTransmitting)
-                                        {
-                                            form.InvokeSafe(() => form.StartClick());
-                                        }
-                                        action = "updated";
-                                    }
-                                    else
-                                    {
-                                        form.InvokeSafe(() =>
-                                        {
-                                            if (action == "start") form.StartClick();
-                                            else if (action == "stop") form.StopClick();
-                                            else if (action == "save")
-                                            {
-                                                bool wasTransmitting = form.isTransmitting;
-                                                if (wasTransmitting) form.StopClick();
-
-                                                form.isLoading = true;
-                                                try
-                                                {
-                                                    if (p.ContainsKey("port")) form.txtPort.Text = p["port"];
-                                                    if (p.ContainsKey("stream")) form.txtStreamName.Text = p["stream"];
-                                                    if (p.ContainsKey("user")) form.txtUsername.Text = p["user"];
-                                                    if (p.ContainsKey("pass") && !string.IsNullOrEmpty(p["pass"]))
-                                                    {
-                                                        form.txtPassword.Password = p["pass"];
-                                                        form.currentPassword = p["pass"];
-                                                    }
-                                                    if (p.ContainsKey("monitor")) form.cmbMonitor.SelectedIndex = int.Parse(p["monitor"]);
-                                                    if (p.ContainsKey("encoder")) form.cmbEncoder.SelectedIndex = int.Parse(p["encoder"]);
-                                                    if (p.ContainsKey("quality")) form.cmbQuality.SelectedIndex = int.Parse(p["quality"]);
-                                                    if (p.ContainsKey("fps"))
-                                                    {
-                                                        int fIdx = form.cmbFps.Items.IndexOf(p["fps"]);
-                                                        if (fIdx >= 0) form.cmbFps.SelectedIndex = fIdx;
-                                                    }
-                                                    form.chkDualStream.IsOn = p.ContainsKey("dual");
-                                                    form.chkMouseCursor.IsOn = p.ContainsKey("mouse");
-                                                    form.chkSchedule.IsOn = p.ContainsKey("sched");
-                                                    if (p.ContainsKey("sched_s")) form.ScheduleStartText = p["sched_s"];
-                                                    if (p.ContainsKey("sched_e")) form.ScheduleEndText = p["sched_e"];
-                                                    form.chkStartWithWindows.IsOn = p.ContainsKey("startwin");
-                                                    form.ToggleStartWithWindows();
-
-                                                    if (p.ContainsKey("lang"))
-                                                    {
-                                                        int langIdx = int.Parse(p["lang"]);
-                                                        form.cmbLanguage.SelectedIndex = langIdx;
-                                                        var keys = LanguageManager.GetLanguageKeys();
-                                                        if (langIdx >= 0 && langIdx < keys.Count)
-                                                            LanguageManager.ApplyLanguage(keys[langIdx]);
-                                                    }
-
-                                                    if (p.ContainsKey("theme"))
-                                                    {
-                                                        int themeIdx = int.Parse(p["theme"]);
-                                                        form.cmbTheme.SelectedIndex = themeIdx;
-                                                        string newTheme = themeIdx == 1 ? "Dark" : (themeIdx == 2 ? "Light" : "System");
-                                                        form.ApplyTheme(newTheme);
-                                                    }
-                                                }
-                                                finally
-                                                {
-                                                    form.isLoading = false;
-                                                }
-
-                                                form.TriggerSave();
-                                                form.UpdateUrlStatus();
-                                                if (wasTransmitting) form.StartClick();
-                                            }
-                                        });
-                                    }
-                                }
-
-                                if (action == "save") response.Redirect("/?saved=1");
-                                else if (action == "updated") response.Redirect("/?updated=1#tab-sobre");
-                                else if (action == "error") response.Redirect("/?error=1#tab-sobre");
-                                else if (action == "hasupdate") response.Redirect("/?hasupdate=1#tab-sobre");
-                                else if (action == "noupdate") response.Redirect("/?noupdate=1#tab-sobre");
-                                else if (action == "checkerror") response.Redirect("/?checkerror=1#tab-sobre");
-                                else response.Redirect("/");
-
-                                response.Close();
-                                return;
-                            }
+                            if (ScreenToRTSP.UI.Web.WebPanelRouter.TryHandleRequest(request, response, form)) return;
 
                             bool isSaved = request.Url.Query.Contains("saved=1");
                             bool isUpdated = request.Url.Query.Contains("updated=1");

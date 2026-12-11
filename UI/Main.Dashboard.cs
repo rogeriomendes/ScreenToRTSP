@@ -96,8 +96,8 @@ namespace ScreenToRTSP
                     ? LanguageManager.Get("DashEncoderDesc")
                     : string.Join(" · ", new[] { captureBackend, liveMetrics }.Where(value => !string.IsNullOrWhiteSpace(value)));
 
-                string uptime = ffmpegHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                string resLine = FormatResourceLine(ffmpegResources);
+                string uptime = DashboardFormatter.FormatUptime(ffmpegHealth.Uptime(DateTimeOffset.Now));
+                string resLine = DashboardFormatter.FormatResourceLine(ffmpegResources);
                 string fallback = string.IsNullOrWhiteSpace(mediaServer?.CaptureFallbackReason)
                     ? string.Empty
                     : $"Fallback: {mediaServer.CaptureFallbackReason}";
@@ -114,8 +114,8 @@ namespace ScreenToRTSP
             string mtxDiagnostics = "";
             if (mtxHealth != null)
             {
-                string uptime = mtxHealth.Uptime(DateTimeOffset.Now)?.ToString(@"hh\:mm\:ss") ?? "--:--:--";
-                string resLine = FormatResourceLine(mtxResources);
+                string uptime = DashboardFormatter.FormatUptime(mtxHealth.Uptime(DateTimeOffset.Now));
+                string resLine = DashboardFormatter.FormatResourceLine(mtxResources);
                 mtxDiagnostics =
                     $"{LanguageManager.Get("DashUptime")}: {uptime}{resLine}\n{LanguageManager.Get("DashRestarts")}: {mtxHealth.RestartCount} · {LanguageManager.Get("DashFailures")}: {mtxHealth.FailureCount}" +
                     (mtxHealth.LastFailure == null ? string.Empty : $"\n{LanguageManager.Get("DashLastFailure")}: {mtxHealth.LastFailure}");
@@ -170,7 +170,7 @@ namespace ScreenToRTSP
             {
                 if (path == null) return string.Empty;
                 string readers = path.Available ? $" · {LanguageManager.Get("DashReaders")}: {path.ReaderCount}" : string.Empty;
-                string traffic = path.InboundBytes > 0 ? $" · {LanguageManager.Get("DashReceived")}: {FormatRtspBytes(path.InboundBytes)}" : string.Empty;
+                string traffic = path.InboundBytes > 0 ? $" · {LanguageManager.Get("DashReceived")}: {DashboardFormatter.FormatBytes(path.InboundBytes)}" : string.Empty;
                 string state = path.State == RtspPathState.NoFlow ? LanguageManager.Get("DashNoFlowData") : path.StatusText;
                 return $"{label}: {state}{readers}{traffic}";
             }
@@ -180,35 +180,13 @@ namespace ScreenToRTSP
                 (rtspHealth.ApiAvailable ? string.Empty : $"\n{LanguageManager.Get("DashLocalApi")}: " + (rtspHealth.Error ?? LanguageManager.Get("DashNoResponse")));
         }
 
-        private static string FormatResourceLine(ProcessResourceUsage usage)
-        {
-            if (usage == null) return string.Empty;
-            string cpu = usage.CpuPercent.HasValue ? $"{usage.CpuPercent.Value:0.0}%" : "--";
-            return $"\nCPU: {cpu} · RAM: {usage.MemoryMb:0.0} MB";
-        }
-
         private static string ReadRecentCrashEvents()
         {
             try
             {
                 string path = Path.Combine(MonitorHelper.AppDir, "crash.log");
                 if (!File.Exists(path)) return LanguageManager.Get("DashNoCrash");
-
-                var lines = File.ReadAllLines(path);
-                int start = Math.Max(0, lines.Length - 14);
-                var recent = new StringBuilder();
-                for (int i = start; i < lines.Length; i++)
-                {
-                    string line = lines[i];
-                    if (string.IsNullOrWhiteSpace(line) || line.StartsWith("------------------------------------------------------------------------")) continue;
-                    if (line.Contains("[ProcessExit]"))
-                    {
-                        if (i + 1 < lines.Length) i++;
-                        continue;
-                    }
-                    recent.AppendLine(line);
-                }
-                return recent.Length == 0 ? LanguageManager.Get("DashNoCrash") : recent.ToString().Trim();
+                return DashboardFormatter.ParseRecentCrashLines(File.ReadAllLines(path), LanguageManager.Get("DashNoCrash"));
             }
             catch (Exception ex)
             {
@@ -241,19 +219,6 @@ namespace ScreenToRTSP
             DashboardScheduleDetails.Text = snap.scheduleDetails;
             DashboardLastUpdated.Text = snap.lastUpdated;
             DashboardCriticalEvents.Text = snap.criticalEvents;
-        }
-
-        private static string FormatRtspBytes(ulong bytes)
-        {
-            string[] units = { "B", "KB", "MB", "GB" };
-            double value = bytes;
-            int unit = 0;
-            while (value >= 1024 && unit < units.Length - 1)
-            {
-                value /= 1024;
-                unit++;
-            }
-            return $"{value:0.#} {units[unit]}";
         }
     }
 }

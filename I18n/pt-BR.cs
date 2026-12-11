@@ -166,7 +166,17 @@ namespace ScreenToRTSP.I18n
             {"DashCrashReadError", "Falha ao ler crash.log"},
             {"DashDiagFfmpegTitle", "FFMPEG · CAPTURA E CODIFICAÇÃO"},
             {"DashDiagMtxTitle", "MEDIAMTX · SERVIDOR RTSP"},
-            {"DashDiagRtspTitle", "RTSP · DISPONIBILIDADE E CLIENTES"}
+            {"DashDiagRtspTitle", "RTSP · DISPONIBILIDADE E CLIENTES"},
+            {"MsgWarningTitle", "Atenção"},
+            {"MsgNewAppVersionAvailable", "Nova versão do app ({0}) disponível!"},
+            {"MsgNewBinariesAvailable", "Novas versões do FFmpeg/MediaMTX disponíveis!"},
+            {"MsgClickToUpdate", "Clique aqui para atualizar."},
+            {"WebPermWarningTitle", "Aviso de Permissão"},
+            {"WebPermWarningMsg", "Painel Web iniciado, porém com acesso bloqueado para outros computadores.\n\nPara acessar usando o celular ou outros computadores da rede, feche o aplicativo e abra como 'Executar como Administrador'."},
+            {"WebPortInUseTitle", "Porta em Uso"},
+            {"WebPortInUseMsg", "A porta {0} já está em uso ou indisponível.\nPor favor, escolha outra porta e tente novamente.\n\nMotivo: {1}"},
+            {"WebErrorTitle", "Erro no Painel Web"},
+            {"WebErrorMsg", "Não foi possível iniciar o painel Web na porta {0}.\nMotivo: {1}"}
         };
     }
 }

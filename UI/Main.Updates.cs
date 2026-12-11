@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -75,7 +75,7 @@ namespace ScreenToRTSP
             bool wasTransmitting = isTransmitting;
             if (wasTransmitting)
             {
-                if (!MonitorHelper.ShowConfirm(LanguageManager.Get("MsgStopBeforeUpdate"), "Atenção", _hwnd))
+                if (!MonitorHelper.ShowConfirm(LanguageManager.Get("MsgStopBeforeUpdate"), LanguageManager.Get("MsgWarningTitle"), _hwnd))
                     return;
                 StopClick();
             }
@@ -138,9 +138,9 @@ namespace ScreenToRTSP
             if (updateInfo.HasUpdate || hasBinUpdate)
             {
                 string msg = "";
-                if (updateInfo.HasUpdate) msg += $"Nova versão do app ({updateInfo.Version}) disponível!\n";
-                if (hasBinUpdate) msg += "Novas versões do FFmpeg/MediaMTX disponíveis!\n";
-                msg += "Clique aqui para atualizar.";
+                if (updateInfo.HasUpdate) msg += string.Format(LanguageManager.Get("MsgNewAppVersionAvailable"), updateInfo.Version) + "\n";
+                if (hasBinUpdate) msg += LanguageManager.Get("MsgNewBinariesAvailable") + "\n";
+                msg += LanguageManager.Get("MsgClickToUpdate");
 
                 InvokeSafe(() =>
                 {
@@ -151,7 +151,7 @@ namespace ScreenToRTSP
                     InfoBarUpdate.IsOpen = true;
                     btnUpdateBinaries.Visibility = Visibility.Visible;
 
-                    trayIcon?.ShowBalloonTip("Atualização Disponível", msg);
+                    trayIcon?.ShowBalloonTip(LanguageManager.Get("UpdateAvailable"), msg);
                     this.pendingUpdateUrl = updateInfo.DownloadUrl;
                     this.hasPendingBinUpdate = hasBinUpdate;
                 });
