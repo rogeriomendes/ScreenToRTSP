@@ -17,6 +17,7 @@ namespace ScreenToRTSP.Core
         private bool disposed;
         private readonly StreamHealthTracker healthTracker = new StreamHealthTracker();
         private readonly RtspHealthMonitor rtspHealthMonitor = new RtspHealthMonitor();
+        private readonly ProcessResourceMonitor processResourceMonitor = new ProcessResourceMonitor();
         public RtspHealthSnapshot RtspHealth { get; private set; }
         private int? controlApiPort;
 
@@ -146,6 +147,15 @@ namespace ScreenToRTSP.Core
             string apiUrl = $"http://127.0.0.1:{EnsureControlApiPort()}";
             RtspHealth = await rtspHealthMonitor.CheckAsync(apiUrl, config?.StreamName, config?.DualStream == true, transmitting, cancellationToken).ConfigureAwait(false);
             return RtspHealth;
+        }
+
+        public ProcessResourceSnapshot GetProcessResourceUsage()
+        {
+            return new ProcessResourceSnapshot
+            {
+                Ffmpeg = processResourceMonitor.Sample(ffmpegProcess),
+                MediaMtx = processResourceMonitor.Sample(mediamtxProcess)
+            };
         }
 
         public bool forceGdigrab = false;

@@ -1021,10 +1021,24 @@ namespace ScreenToRTSP
                         return $"{label}: {state}{readers}{traffic}";
                     }
 
+                    var processUsage = mediaServer?.GetProcessResourceUsage();
+                    var ffmpegMetrics = mediaServer?.FfmpegHealth?.LiveMetrics;
+                    string FormatUsage(ProcessResourceUsage usage)
+                    {
+                        if (usage == null) return "indisponível";
+                        string cpu = usage.CpuPercent.HasValue ? $"CPU {usage.CpuPercent.Value:0.#}%" : "CPU --";
+                        return $"{cpu} · RAM {usage.MemoryMb:0} MB";
+                    }
+
+                    string ffmpegStats = ffmpegMetrics == null
+                        ? "FPS -- · bitrate --"
+                        : $"FPS {ffmpegMetrics.Fps} · bitrate {ffmpegMetrics.Bitrate}";
                     DashboardRtspDiagnostics.Text =
                         FormatPath(rtspHealth.Main, "Principal") +
                         (rtspHealth.Low == null ? string.Empty : "\n" + FormatPath(rtspHealth.Low, "Secundário")) +
-                        (rtspHealth.ApiAvailable ? string.Empty : "\nAPI local: " + (rtspHealth.Error ?? "sem resposta"));
+                        (rtspHealth.ApiAvailable ? string.Empty : "\nAPI local: " + (rtspHealth.Error ?? "sem resposta")) +
+                        $"\nFFmpeg: {FormatUsage(processUsage?.Ffmpeg)} · {ffmpegStats}" +
+                        $"\nMediaMTX: {FormatUsage(processUsage?.MediaMtx)}";
                 }
             }
 
