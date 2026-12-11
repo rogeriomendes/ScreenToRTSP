@@ -15,6 +15,9 @@ namespace ScreenToRTSP.UI.Web
     {
         private static byte[] _cachedIconBytes;
         private static byte[] _cachedCssBytes;
+        private static readonly object _stateCacheLock = new object();
+        private static byte[] _cachedStateBytes;
+        private static long _cachedStateTick;
 
         public static bool TryHandleRequest(HttpListenerRequest request, HttpListenerResponse response, Main form)
         {
@@ -53,10 +56,7 @@ namespace ScreenToRTSP.UI.Web
 
             if (path == "/api/state")
             {
-                Main.DashboardSnapshot snap = null;
-                form.InvokeSafe(() => snap = form.BuildDashboardSnapshot());
-                string json = JsonSerializer.Serialize(snap ?? new Main.DashboardSnapshot());
-                WriteTextResponse(response, json, "application/json; charset=utf-8");
+                WriteCachedStateResponse(response, form);
                 return true;
             }
 
@@ -67,6 +67,32 @@ namespace ScreenToRTSP.UI.Web
             }
 
             return false;
+        }
+
+        private static void WriteCachedStateResponse(HttpListenerResponse response, Main form)
+        {
+            long now = Environment.TickCount64;
+            byte[] buf;
+            lock (_stateCacheLock)
+            {
+                if (_cachedStateBytes != null && (now - _cachedStateTick) < 500)
+                {
+                    buf = _cachedStateBytes;
+                }
+                else
+                {
+                    Main.DashboardSnapshot snap = null;
+                    form.InvokeSafe(() => snap = form.BuildDashboardSnapshot());
+                    buf = JsonSerializer.SerializeToUtf8Bytes(snap ?? new Main.DashboardSnapshot());
+                    _cachedStateBytes = buf;
+                    _cachedStateTick = now;
+                }
+            }
+
+            response.ContentType = "application/json; charset=utf-8";
+            response.ContentLength64 = buf.Length;
+            response.OutputStream.Write(buf, 0, buf.Length);
+            response.Close();
         }
 
         private static void WriteCssResponse(HttpListenerResponse response)

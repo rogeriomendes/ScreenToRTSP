@@ -15,7 +15,11 @@ namespace ScreenToRTSP.Core
         public static bool TryParse(string line, out FfmpegStreamMetrics metrics)
         {
             metrics = null;
-            if (string.IsNullOrWhiteSpace(line)) return false;
+            if (string.IsNullOrWhiteSpace(line) ||
+                line.IndexOf("frame=", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return false;
+            }
 
             var match = StatsLine.Match(line);
             if (!match.Success) return false;

@@ -8,6 +8,10 @@ namespace ScreenToRTSP.Core
     public class ConfigManager
     {
         private readonly string configPath;
+        private readonly object _cacheLock = new object();
+        private DateTime _cachedWriteUtc;
+        private long _cachedLength = -1;
+        private Dictionary<string, string> _cachedConfig;
 
         public ConfigManager()
         {
@@ -34,21 +38,49 @@ namespace ScreenToRTSP.Core
 
         public Dictionary<string, string> Load()
         {
-            var config = new Dictionary<string, string>();
-            if (File.Exists(configPath))
+            lock (_cacheLock)
             {
+                if (!File.Exists(configPath))
+                {
+                    _cachedLength = -1;
+                    _cachedConfig = null;
+                    return new Dictionary<string, string>();
+                }
+
+                var info = new FileInfo(configPath);
+                if (_cachedConfig != null &&
+                    _cachedLength == info.Length &&
+                    _cachedWriteUtc == info.LastWriteTimeUtc)
+                {
+                    return new Dictionary<string, string>(_cachedConfig);
+                }
+
+                var config = new Dictionary<string, string>();
                 foreach (var line in File.ReadAllLines(configPath))
                 {
                     int idx = line.IndexOf('=');
                     if (idx > 0) config[line.Substring(0, idx).Trim()] = line.Substring(idx + 1).Trim();
                 }
+
+                _cachedLength = info.Length;
+                _cachedWriteUtc = info.LastWriteTimeUtc;
+                _cachedConfig = config;
+                return new Dictionary<string, string>(config);
             }
-            return config;
         }
 
         public void Save(List<string> lines)
         {
-            try { File.WriteAllLines(configPath, lines); } catch { }
+            try
+            {
+                File.WriteAllLines(configPath, lines);
+                lock (_cacheLock)
+                {
+                    _cachedLength = -1;
+                    _cachedConfig = null;
+                }
+            }
+            catch { }
         }
         
         public bool IsFirstRun()
