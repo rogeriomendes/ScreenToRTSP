@@ -58,6 +58,7 @@ namespace ScreenToRTSP
         internal MediaServer mediaServer;
         internal StreamOrchestrator streamOrchestrator;
         internal ConfigManager configManager;
+        internal AgentApplicationService agentApplicationService;
 
         private AppWindow _appWindow;
         private IntPtr _hwnd;
@@ -112,6 +113,7 @@ namespace ScreenToRTSP
             webPanel = new WebPanel(this);
             mediaServer = new MediaServer();
             streamOrchestrator = new StreamOrchestrator(mediaServer);
+            agentApplicationService = new AgentApplicationService(GetStreamConfig, streamOrchestrator, BuildAgentStatusSnapshot);
 
             SetupControls();
             SetupTrayIcon();
@@ -127,6 +129,22 @@ namespace ScreenToRTSP
 
             if (chkWebServer.IsOn) webPanel.Start();
             UpdateUrlStatus();
+        }
+
+        private AgentStatusDto BuildAgentStatusSnapshot()
+        {
+            var config = GetStreamConfig();
+            return new AgentStatusDto
+            {
+                ReportedAt = DateTimeOffset.UtcNow,
+                IsTransmitting = isTransmitting,
+                FfmpegRunning = mediaServer?.IsFfmpegRunning == true,
+                MediaMtxRunning = mediaServer?.IsMediaMtxRunning == true,
+                CaptureBackend = mediaServer?.ActiveCaptureBackend,
+                RtspPort = config.Port,
+                StreamName = config.StreamName,
+                DualStreamEnabled = config.DualStream
+            };
         }
 
         public async Task InitializeStartupAsync(string[] startupArgs)
