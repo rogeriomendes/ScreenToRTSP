@@ -1,0 +1,144 @@
+using System;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+
+namespace ScreenToRTSP.Core
+{
+    /// <summary>
+    /// Optional ASP.NET Core management API. It is deliberately not started by the
+    /// WinUI application yet; callers must explicitly enable and start it.
+    /// The initial listener is restricted to loopback until secure pairing and TLS
+    /// configuration are implemented.
+    /// </summary>
+    public sealed class RemoteManagementHost : IAsyncDisposable
+    {
+        private readonly AgentApplicationService _agent;
+        private readonly RemoteManagementOptions _options;
+        private readonly IAgentTokenValidator _tokenValidator;
+        private WebApplication _application;
+
+        public RemoteManagementHost(
+            AgentApplicationService agent,
+            RemoteManagementOptions options,
+            IAgentTokenValidator tokenValidator)
+        {
+            _agent = agent ?? throw new ArgumentNullException(nameof(agent));
+            _options = options ?? throw new ArgumentNullException(nameof(options));
+            _tokenValidator = tokenValidator ?? throw new ArgumentNullException(nameof(tokenValidator));
+        }
+
+        public bool IsRunning => _application != null;
+
+        public async Task<bool> StartAsync(CancellationToken cancellationToken = default)
+        {
+            if (!_options.Enabled)
+                return false;
+
+            if (_application != null)
+                return true;
+
+            _options.Validate();
+
+            var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions
+            {
+                Args = Array.Empty<string>(),
+                ApplicationName = typeof(RemoteManagementHost).Assembly.FullName
+            });
+
+            builder.WebHost.ConfigureKestrel(server =>
+            {
+                server.Listen(IPAddress.Loopback, _options.Port, listen =>
+                {
+                    listen.Protocols = HttpProtocols.Http1;
+                });
+            });
+
+            var app = builder.Build();
+
+            app.Use(async (context, next) =>
+            {
+                if (!TryGetBearerToken(context, out var token) || !_tokenValidator.IsValid(token))
+                {
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        error = "unauthorized",
+                        message = "Credencial de dispositivo inválida."
+                    }, cancellationToken);
+                    return;
+                }
+
+                await next();
+            });
+
+            app.MapGet("/api/v1/device/status", () => Results.Ok(_agent.GetStatus()));
+            app.MapGet("/api/v1/device/configuration", () => Results.Ok(_agent.GetConfiguration()));
+            app.MapPost("/api/v1/stream/start", () =>
+            {
+                _agent.StartStreaming();
+                return Results.Ok(new AgentCommandResultDto
+                {
+                    Succeeded = true,
+                    Message = "Solicitação de início enviada.",
+                    CompletedAt = DateTimeOffset.UtcNow
+                });
+            });
+            app.MapPost("/api/v1/stream/stop", () =>
+            {
+                _agent.StopStreaming();
+                return Results.Ok(new AgentCommandResultDto
+                {
+                    Succeeded = true,
+                    Message = "Solicitação de parada enviada.",
+                    CompletedAt = DateTimeOffset.UtcNow
+                });
+            });
+
+            try
+            {
+                await app.StartAsync(cancellationToken);
+                _application = app;
+                return true;
+            }
+            catch
+            {
+                await app.DisposeAsync();
+                throw;
+            }
+        }
+
+        public async Task StopAsync(CancellationToken cancellationToken = default)
+        {
+            if (_application == null)
+                return;
+
+            var app = _application;
+            _application = null;
+            await app.StopAsync(cancellationToken);
+            await app.DisposeAsync();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await StopAsync();
+        }
+
+        private static bool TryGetBearerToken(HttpContext context, out string token)
+        {
+            token = null;
+            var header = context.Request.Headers.Authorization.ToString();
+            const string prefix = "Bearer ";
+            if (string.IsNullOrWhiteSpace(header) ||
+                !header.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            token = header.Substring(prefix.Length).Trim();
+            return token.Length > 0;
+        }
+    }
+}

@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
@@ -20,6 +21,8 @@
     <Compile Include="../../Core/StreamConfig.cs" Link="Core/StreamConfig.cs" />
     <Compile Include="../../Core/AgentContracts.cs" Link="Core/AgentContracts.cs" />
     <Compile Include="../../Core/AgentApplicationService.cs" Link="Core/AgentApplicationService.cs" />
+    <Compile Include="../../Core/RemoteManagementOptions.cs" Link="Core/RemoteManagementOptions.cs" />
+    <Compile Include="../../Core/RemoteManagementHost.cs" Link="Core/RemoteManagementHost.cs" />
     <Compile Include="../../Core/RtspHealthMonitor.cs" Link="Core/RtspHealthMonitor.cs" />
     <Compile Include="../../Core/IStreamRuntime.cs" Link="Core/IStreamRuntime.cs" />
     <Compile Include="../../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />
