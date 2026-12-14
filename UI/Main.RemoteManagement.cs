@@ -12,9 +12,47 @@ namespace ScreenToRTSP
         private RemoteManagementHost _remoteManagementHost;
         private AgentCertificateStore _agentCertificateStore;
 
+        // ASP.NET Core serves requests on thread-pool threads, while WinUI controls
+        // are dispatcher-affine. Keep the operation synchronous for the Agent service,
+        // but execute every control read/write on the owning UI thread.
+        private T InvokeOnUiThread<T>(Func<T> action)
+        {
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            if (DispatcherQueue.HasThreadAccess)
+                return action();
+
+            var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+            if (!DispatcherQueue.TryEnqueue(() =>
+            {
+                try
+                {
+                    completion.TrySetResult(action());
+                }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
+            }))
+            {
+                throw new InvalidOperationException("Não foi possível executar a operação na thread da interface.");
+            }
+
+            return completion.Task.GetAwaiter().GetResult();
+        }
+
+        private void InvokeOnUiThread(Action action)
+        {
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            InvokeOnUiThread(() =>
+            {
+                action();
+                return true;
+            });
+        }
+
         private void ApplyAgentConfiguration(AgentConfigurationDto configuration)
         {
-            InvokeSafe(() =>
+            InvokeOnUiThread(() =>
             {
                 if (configuration.QualityIndex >= cmbQuality.Items.Count ||
                     configuration.EncoderIndex >= cmbEncoder.Items.Count ||
