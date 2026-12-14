@@ -2,6 +2,7 @@ using System;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -20,16 +21,19 @@ namespace ScreenToRTSP.Core
         private readonly AgentApplicationService _agent;
         private readonly RemoteManagementOptions _options;
         private readonly AgentPairingService _pairingService;
+        private readonly X509Certificate2 _certificate;
         private WebApplication _application;
 
         public RemoteManagementHost(
             AgentApplicationService agent,
             RemoteManagementOptions options,
-            AgentPairingService pairingService)
+            AgentPairingService pairingService,
+            X509Certificate2 certificate = null)
         {
             _agent = agent ?? throw new ArgumentNullException(nameof(agent));
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _pairingService = pairingService ?? throw new ArgumentNullException(nameof(pairingService));
+            _certificate = certificate;
         }
 
         public bool IsRunning => _application != null;
@@ -52,10 +56,23 @@ namespace ScreenToRTSP.Core
 
             builder.WebHost.ConfigureKestrel(server =>
             {
-                server.Listen(IPAddress.Loopback, _options.Port, listen =>
+                if (_options.ListenOnLan)
                 {
-                    listen.Protocols = HttpProtocols.Http1;
-                });
+                    if (_certificate == null || !_certificate.HasPrivateKey)
+                        throw new InvalidOperationException("HTTPS exige um certificado local válido antes de liberar o acesso pela rede.");
+                    server.ListenAnyIP(_options.Port, listen =>
+                    {
+                        listen.Protocols = HttpProtocols.Http1;
+                        listen.UseHttps(_certificate);
+                    });
+                }
+                else
+                {
+                    server.Listen(IPAddress.Loopback, _options.Port, listen =>
+                    {
+                        listen.Protocols = HttpProtocols.Http1;
+                    });
+                }
             });
 
             var app = builder.Build();
@@ -177,6 +194,7 @@ namespace ScreenToRTSP.Core
         public async ValueTask DisposeAsync()
         {
             await StopAsync();
+            _certificate?.Dispose();
         }
 
         private static bool TryGetBearerToken(HttpContext context, out string token)

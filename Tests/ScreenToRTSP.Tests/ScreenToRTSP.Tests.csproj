@@ -25,6 +25,7 @@
     <Compile Include="../../Core/RemoteManagementOptions.cs" Link="Core/RemoteManagementOptions.cs" />
     <Compile Include="../../Core/RemoteManagementHost.cs" Link="Core/RemoteManagementHost.cs" />
     <Compile Include="../../Core/AgentPairingService.cs" Link="Core/AgentPairingService.cs" />
+    <Compile Include="../../Core/AgentCertificateStore.cs" Link="Core/AgentCertificateStore.cs" />
     <Compile Include="../../Core/RtspHealthMonitor.cs" Link="Core/RtspHealthMonitor.cs" />
     <Compile Include="../../Core/IStreamRuntime.cs" Link="Core/IStreamRuntime.cs" />
     <Compile Include="../../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />

@@ -80,8 +80,10 @@ namespace ScreenToRTSP
         private SettingsCard CardPassword => PageNetwork.CardPassword;
         internal PasswordBox txtPassword => PageNetwork.txtPassword;
         internal ToggleSwitch chkRemoteManagement => PageNetwork.chkRemoteManagement;
+        internal ToggleSwitch chkRemoteManagementLan => PageNetwork.chkRemoteManagementLan;
         internal Button btnGeneratePairingCode => PageNetwork.btnGeneratePairingCode;
         internal TextBlock txtRemoteManagementStatus => PageNetwork.txtRemoteManagementStatus;
+        internal TextBlock txtCertificateFingerprint => PageNetwork.txtCertificateFingerprint;
         internal TextBlock txtPairingCode => PageNetwork.txtPairingCode;
 
         // Automation page controls
