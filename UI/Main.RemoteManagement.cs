@@ -11,6 +11,30 @@ namespace ScreenToRTSP
         private AgentPairingService _agentPairingService;
         private RemoteManagementHost _remoteManagementHost;
 
+
+        private void ApplyAgentConfiguration(AgentConfigurationDto configuration)
+        {
+            InvokeSafe(() =>
+            {
+                if (configuration.QualityIndex >= cmbQuality.Items.Count ||
+                    configuration.EncoderIndex >= cmbEncoder.Items.Count ||
+                    configuration.MonitorIndex >= cmbMonitor.Items.Count ||
+                    cmbFps.Items.IndexOf(configuration.FramesPerSecond) < 0)
+                    throw new ArgumentException("A configuração contém opções incompatíveis com esta versão do Agent.");
+
+                txtPort.Text = configuration.RtspPort;
+                txtStreamName.Text = configuration.StreamName;
+                chkAuth.IsOn = configuration.AuthenticationEnabled;
+                chkDualStream.IsOn = configuration.DualStreamEnabled;
+                cmbQuality.SelectedIndex = configuration.QualityIndex;
+                cmbFps.SelectedItem = configuration.FramesPerSecond;
+                cmbEncoder.SelectedIndex = configuration.EncoderIndex;
+                chkMouseCursor.IsOn = configuration.ShowCursor;
+                cmbMonitor.SelectedIndex = configuration.MonitorIndex;
+                TriggerAutoSave();
+            });
+        }
+
         private void InitializeRemoteManagement()
         {
             _agentPairingService = new AgentPairingService(

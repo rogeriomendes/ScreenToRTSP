@@ -99,6 +99,34 @@ namespace ScreenToRTSP.Core
                 });
             });
 
+            app.MapGet("/api/v1/devices", () => Results.Ok(_pairingService.GetPairedDevices()));
+            app.MapDelete("/api/v1/devices/{deviceId}", (string deviceId) =>
+                _pairingService.RevokeDevice(deviceId)
+                    ? Results.NoContent()
+                    : Results.NotFound());
+
+            app.MapPut("/api/v1/device/configuration", (AgentConfigurationDto configuration) =>
+            {
+                try
+                {
+                    _agent.UpdateConfiguration(configuration);
+                    return Results.Ok(new AgentCommandResultDto
+                    {
+                        Succeeded = true,
+                        Message = "Configuração atualizada.",
+                        CompletedAt = DateTimeOffset.UtcNow
+                    });
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(new { error = "invalid_configuration", message = ex.Message });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.Conflict(new { error = "configuration_update_unavailable", message = ex.Message });
+                }
+            });
+
             app.MapGet("/api/v1/device/status", () => Results.Ok(_agent.GetStatus()));
             app.MapGet("/api/v1/device/configuration", () => Results.Ok(_agent.GetConfiguration()));
             app.MapPost("/api/v1/stream/start", () =>
