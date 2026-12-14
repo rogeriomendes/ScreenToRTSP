@@ -19,17 +19,17 @@ namespace ScreenToRTSP.Core
     {
         private readonly AgentApplicationService _agent;
         private readonly RemoteManagementOptions _options;
-        private readonly AgentPairingService _pairingService;
+        private readonly IAgentTokenValidator _tokenValidator;
         private WebApplication _application;
 
         public RemoteManagementHost(
             AgentApplicationService agent,
             RemoteManagementOptions options,
-            AgentPairingService pairingService)
+            IAgentTokenValidator tokenValidator)
         {
             _agent = agent ?? throw new ArgumentNullException(nameof(agent));
             _options = options ?? throw new ArgumentNullException(nameof(options));
-            _pairingService = pairingService ?? throw new ArgumentNullException(nameof(pairingService));
+            _tokenValidator = tokenValidator ?? throw new ArgumentNullException(nameof(tokenValidator));
         }
 
         public bool IsRunning => _application != null;
@@ -62,13 +62,7 @@ namespace ScreenToRTSP.Core
 
             app.Use(async (context, next) =>
             {
-                if (string.Equals(context.Request.Path.Value, "/api/v1/pair", StringComparison.OrdinalIgnoreCase))
-                {
-                    await next();
-                    return;
-                }
-
-                if (!TryGetBearerToken(context, out var token) || !_pairingService.IsValid(token))
+                if (!TryGetBearerToken(context, out var token) || !_tokenValidator.IsValid(token))
                 {
                     context.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     await context.Response.WriteAsJsonAsync(new
@@ -80,23 +74,6 @@ namespace ScreenToRTSP.Core
                 }
 
                 await next();
-            });
-
-            app.MapPost("/api/v1/pair", (AgentPairingRequest request) =>
-            {
-                if (request == null)
-                    return Results.BadRequest(new { error = "invalid_request" });
-
-                var pairingResult = _pairingService.CompletePairing(request.PairingCode, request.DeviceName);
-                if (!pairingResult.IsSuccessful)
-                    return Results.Unauthorized(new { error = "pairing_failed", message = pairingResult.Message });
-
-                return Results.Ok(new
-                {
-                    accessToken = pairingResult.AccessToken,
-                    tokenType = "Bearer",
-                    message = pairingResult.Message
-                });
             });
 
             app.MapGet("/api/v1/device/status", () => Results.Ok(_agent.GetStatus()));
@@ -163,14 +140,5 @@ namespace ScreenToRTSP.Core
             token = header.Substring(prefix.Length).Trim();
             return token.Length > 0;
         }
-    }
-}
-
-namespace ScreenToRTSP.Core
-{
-    public sealed class AgentPairingRequest
-    {
-        public string PairingCode { get; set; }
-        public string DeviceName { get; set; }
     }
 }
