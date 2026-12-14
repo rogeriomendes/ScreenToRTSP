@@ -79,6 +79,10 @@ namespace ScreenToRTSP
         internal TextBox txtUsername => PageNetwork.txtUsername;
         private SettingsCard CardPassword => PageNetwork.CardPassword;
         internal PasswordBox txtPassword => PageNetwork.txtPassword;
+        internal ToggleSwitch chkRemoteManagement => PageNetwork.chkRemoteManagement;
+        internal Button btnGeneratePairingCode => PageNetwork.btnGeneratePairingCode;
+        internal TextBlock txtRemoteManagementStatus => PageNetwork.txtRemoteManagementStatus;
+        internal TextBlock txtPairingCode => PageNetwork.txtPairingCode;
 
         // Automation page controls
         private TextBlock HeaderAutomation => PageAutomation.HeaderAutomation;

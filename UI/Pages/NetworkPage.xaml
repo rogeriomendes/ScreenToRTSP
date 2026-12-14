@@ -48,6 +48,17 @@
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
+            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,12,0,0">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Gerenciamento remoto (teste local)" FontWeight="SemiBold" />
+                    <TextBlock Text="Ative somente quando quiser testar a API nesta máquina. Nesta versão, o serviço aceita conexões apenas de localhost." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <ToggleSwitch x:Name="chkRemoteManagement" x:FieldModifier="internal" Header="Ativar API local" IsOn="False" />
+                    <TextBlock x:Name="txtRemoteManagementStatus" x:FieldModifier="internal" Text="Desativado" TextWrapping="Wrap" />
+                    <Button x:Name="btnGeneratePairingCode" x:FieldModifier="internal" Content="Gerar código de pareamento" IsEnabled="False" />
+                    <TextBlock x:Name="txtPairingCode" x:FieldModifier="internal" FontSize="24" FontWeight="Bold" CharacterSpacing="150" Text="--------" />
+                    <TextBlock Text="O código expira em 5 minutos e pode ser usado uma única vez." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
