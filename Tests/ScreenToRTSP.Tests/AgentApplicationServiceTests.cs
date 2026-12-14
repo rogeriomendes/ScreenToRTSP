@@ -10,6 +10,7 @@ namespace ScreenToRTSP.Tests
         public void GetConfiguration_ExcludesAuthenticationCredentials()
         {
             var config = CreateConfig();
+            config.UseAuth = true;
             config.Username = "operator";
             config.Password = "do-not-export";
 
