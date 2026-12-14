@@ -113,7 +113,11 @@ namespace ScreenToRTSP
             webPanel = new WebPanel(this);
             mediaServer = new MediaServer();
             streamOrchestrator = new StreamOrchestrator(mediaServer);
-            agentApplicationService = new AgentApplicationService(GetStreamConfig, streamOrchestrator, BuildAgentStatusSnapshot, ApplyAgentConfiguration);
+            agentApplicationService = new AgentApplicationService(
+                () => InvokeOnUiThread(GetStreamConfig),
+                streamOrchestrator,
+                () => InvokeOnUiThread(BuildAgentStatusSnapshot),
+                ApplyAgentConfiguration);
 
             SetupControls();
             InitializeRemoteManagement();
