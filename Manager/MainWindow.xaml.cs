@@ -6,6 +6,7 @@ namespace ScreenToRTSP.Manager
     public sealed partial class MainWindow : Window
     {
         private AgentApiClient _client;
+        private readonly ManagerCredentialStore _credentialStore = new ManagerCredentialStore();
 
         public MainWindow()
         {
@@ -27,7 +28,14 @@ namespace ScreenToRTSP.Manager
             _client?.Dispose();
             _client = new AgentApiClient(uri, fingerprint);
             if (!string.IsNullOrWhiteSpace(TokenBox.Password))
+            {
                 _client.SetAccessToken(TokenBox.Password.Trim());
+            }
+            else if (_credentialStore.TryGet(uri.ToString(), fingerprint, out var savedToken))
+            {
+                TokenBox.Password = savedToken;
+                _client.SetAccessToken(savedToken);
+            }
         }
 
         private async void PairButton_Click(object sender, RoutedEventArgs e)
@@ -37,7 +45,8 @@ namespace ScreenToRTSP.Manager
                 CreateClient();
                 var token = await _client.PairAsync(PairingCodeBox.Text?.Trim(), Environment.MachineName);
                 TokenBox.Password = token;
-                FeedbackText.Text = "Pareamento concluído. Guarde o token; ele é exibido somente nesta sessão.";
+                _credentialStore.Save(AgentUrlBox.Text, FingerprintBox.Text, token);
+                FeedbackText.Text = "Pareamento concluído. Token protegido com DPAPI neste usuário do Windows.";
                 await RefreshStatusAsync();
             }
             catch (Exception ex)

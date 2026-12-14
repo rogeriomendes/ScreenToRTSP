@@ -17,6 +17,9 @@ namespace ScreenToRTSP.Manager
         public AgentApiClient(Uri baseAddress, string expectedSha256Fingerprint)
         {
             if (baseAddress == null) throw new ArgumentNullException(nameof(baseAddress));
+            if (baseAddress.Scheme == Uri.UriSchemeHttp && !baseAddress.IsLoopback)
+                throw new InvalidOperationException("HTTP sem TLS só é permitido para localhost. Use HTTPS e fixe a impressão digital do certificado.");
+
             var handler = new HttpClientHandler();
             if (baseAddress.Scheme == Uri.UriSchemeHttps)
             {

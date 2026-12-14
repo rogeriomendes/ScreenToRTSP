@@ -41,5 +41,7 @@
     <Compile Include="../../Core/CaptureManager.cs" Link="Core/CaptureManager.cs" />
     <Compile Include="../../Core/ProcessResourceMonitor.cs" Link="Core/ProcessResourceMonitor.cs" />
     <Compile Include="../../Core/DashboardFormatter.cs" Link="Core/DashboardFormatter.cs" />
+    <Compile Include="../../Manager/AgentApiClient.cs" Link="Manager/AgentApiClient.cs" />
+    <Compile Include="../../Manager/ManagerCredentialStore.cs" Link="Manager/ManagerCredentialStore.cs" />
   </ItemGroup>
 </Project>
