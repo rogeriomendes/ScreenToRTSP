@@ -10,6 +10,7 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -23,6 +24,7 @@
     <Compile Include="../../Core/AgentApplicationService.cs" Link="Core/AgentApplicationService.cs" />
     <Compile Include="../../Core/RemoteManagementOptions.cs" Link="Core/RemoteManagementOptions.cs" />
     <Compile Include="../../Core/RemoteManagementHost.cs" Link="Core/RemoteManagementHost.cs" />
+    <Compile Include="../../Core/AgentPairingService.cs" Link="Core/AgentPairingService.cs" />
     <Compile Include="../../Core/RtspHealthMonitor.cs" Link="Core/RtspHealthMonitor.cs" />
     <Compile Include="../../Core/IStreamRuntime.cs" Link="Core/IStreamRuntime.cs" />
     <Compile Include="../../Core/StreamOrchestrator.cs" Link="Core/StreamOrchestrator.cs" />
