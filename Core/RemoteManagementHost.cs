@@ -1,5 +1,6 @@
 using System;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Security.Cryptography.X509Certificates;
@@ -60,11 +61,18 @@ namespace ScreenToRTSP.Core
                 {
                     if (_certificate == null || !_certificate.HasPrivateKey)
                         throw new InvalidOperationException("HTTPS exige um certificado local válido antes de liberar o acesso pela rede.");
-                    server.ListenAnyIP(_options.Port, listen =>
+                    var privateAddresses = GetPrivateAddresses();
+                    if (privateAddresses.Length == 0)
+                        throw new InvalidOperationException("Nenhum endereço privado de rede foi encontrado para o gerenciamento remoto.");
+
+                    foreach (var address in privateAddresses)
                     {
-                        listen.Protocols = HttpProtocols.Http1;
-                        listen.UseHttps(_certificate);
-                    });
+                        server.Listen(address, _options.Port, listen =>
+                        {
+                            listen.Protocols = HttpProtocols.Http1;
+                            listen.UseHttps(_certificate);
+                        });
+                    }
                 }
                 else
                 {
@@ -195,6 +203,29 @@ namespace ScreenToRTSP.Core
         {
             await StopAsync();
             _certificate?.Dispose();
+        }
+
+        private static IPAddress[] GetPrivateAddresses()
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .Where(adapter => adapter.OperationalStatus == OperationalStatus.Up &&
+                                  adapter.NetworkInterfaceType != NetworkInterfaceType.Loopback &&
+                                  adapter.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+                .SelectMany(adapter => adapter.GetIPProperties().UnicastAddresses)
+                .Select(address => address.Address)
+                .Where(address => address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+                    ? IsPrivateIpv4(address)
+                    : address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 && address.IsIPv6UniqueLocal)
+                .Distinct()
+                .ToArray();
+        }
+
+        private static bool IsPrivateIpv4(IPAddress address)
+        {
+            var bytes = address.GetAddressBytes();
+            return bytes[0] == 10 ||
+                   (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+                   (bytes[0] == 192 && bytes[1] == 168);
         }
 
         private static bool TryGetBearerToken(HttpContext context, out string token)
