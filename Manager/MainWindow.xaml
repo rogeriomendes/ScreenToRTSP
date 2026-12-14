@@ -25,6 +25,10 @@
                 <Button Content="Parar transmissão" Click="StopButton_Click" />
             </StackPanel>
 
+            <TextBlock Text="Managers pareados" FontWeight="SemiBold" />
+            <ListView x:Name="PairedDevicesList" Height="110" />
+            <Button Content="Revogar Manager selecionado" Click="RevokeDeviceButton_Click" />
+
             <TextBlock Text="Status do dispositivo" FontWeight="SemiBold" />
             <Border BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8" Padding="12">
                 <TextBlock x:Name="StatusText" Text="Não conectado." TextWrapping="Wrap" />

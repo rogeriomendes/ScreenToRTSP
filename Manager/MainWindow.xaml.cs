@@ -90,6 +90,20 @@ namespace ScreenToRTSP.Manager
             }
         }
 
+        private async void RevokeDeviceButton_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                CreateClient();
+                if (PairedDevicesList.SelectedItem is not AgentPairedDevice selected)
+                    throw new InvalidOperationException("Selecione um Manager pareado para revogar.");
+                await _client.RevokeDeviceAsync(selected.DeviceId);
+                await RefreshStatusAsync();
+                FeedbackText.Text = "Credencial do Manager revogada.";
+            }
+            catch (Exception ex) { FeedbackText.Text = ex.Message; }
+        }
+
         private async System.Threading.Tasks.Task RefreshStatusAsync()
         {
             if (_client == null) CreateClient();
@@ -102,6 +116,9 @@ namespace ScreenToRTSP.Manager
                 $"Porta RTSP: {status.RtspPort}\n" +
                 $"Captura: {status.CaptureBackend}\n" +
                 $"Atualizado: {status.ReportedAt:yyyy-MM-dd HH:mm:ss} UTC";
+            var pairedDevices = await _client.GetPairedDevicesAsync();
+            PairedDevicesList.Items.Clear();
+            foreach (var device in pairedDevices) PairedDevicesList.Items.Add(device);
             FeedbackText.Text = "Conectado ao Agent.";
         }
     }

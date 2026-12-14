@@ -60,6 +60,21 @@ namespace ScreenToRTSP.Manager
             return await response.Content.ReadFromJsonAsync<AgentStatus>();
         }
 
+        public async Task<AgentPairedDevice[]> GetPairedDevicesAsync()
+        {
+            using var request = CreateRequest(HttpMethod.Get, "api/v1/devices");
+            using var response = await _http.SendAsync(request);
+            await EnsureSuccess(response);
+            return await response.Content.ReadFromJsonAsync<AgentPairedDevice[]>() ?? Array.Empty<AgentPairedDevice>();
+        }
+
+        public async Task RevokeDeviceAsync(string deviceId)
+        {
+            using var request = CreateRequest(HttpMethod.Delete, "api/v1/devices/" + Uri.EscapeDataString(deviceId));
+            using var response = await _http.SendAsync(request);
+            await EnsureSuccess(response);
+        }
+
         public async Task StartAsync() => await SendCommandAsync("api/v1/stream/start");
         public async Task StopAsync() => await SendCommandAsync("api/v1/stream/stop");
 
@@ -107,5 +122,16 @@ namespace ScreenToRTSP.Manager
         public string RtspPort { get; set; }
         public string StreamName { get; set; }
         public bool DualStreamEnabled { get; set; }
+    }
+}
+
+namespace ScreenToRTSP.Manager
+{
+    public sealed class AgentPairedDevice
+    {
+        public string DeviceId { get; set; }
+        public string DeviceName { get; set; }
+        public DateTimeOffset CreatedAt { get; set; }
+        public override string ToString() => DeviceName + " — " + CreatedAt.ToString("yyyy-MM-dd HH:mm") + " UTC";
     }
 }
