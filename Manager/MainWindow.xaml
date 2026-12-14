@@ -1,0 +1,35 @@
+<Window
+    x:Class="ScreenToRTSP.Manager.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="ScreenToRTSP Manager">
+    <ScrollViewer>
+        <StackPanel Spacing="12" Padding="24" MaxWidth="900">
+            <TextBlock Text="ScreenToRTSP Manager" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Conecte-se a um Agent, faça o pareamento e gerencie a transmissão." TextWrapping="Wrap" />
+
+            <TextBlock Text="Endereço do Agent" FontWeight="SemiBold" />
+            <TextBox x:Name="AgentUrlBox" PlaceholderText="https://192.168.1.20:8890" />
+            <TextBlock Text="SHA-256 do certificado (copie da tela Rede do Agent)" FontWeight="SemiBold" />
+            <TextBox x:Name="FingerprintBox" PlaceholderText="Impressão digital SHA-256" />
+
+            <TextBlock Text="Pareamento inicial" FontWeight="SemiBold" />
+            <TextBox x:Name="PairingCodeBox" PlaceholderText="Código de 8 dígitos exibido no Agent" />
+            <Button x:Name="PairButton" Content="Parear este Manager" Click="PairButton_Click" />
+
+            <TextBlock Text="Token de acesso" FontWeight="SemiBold" />
+            <PasswordBox x:Name="TokenBox" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Conectar / Atualizar status" Click="RefreshButton_Click" />
+                <Button Content="Iniciar transmissão" Click="StartButton_Click" />
+                <Button Content="Parar transmissão" Click="StopButton_Click" />
+            </StackPanel>
+
+            <TextBlock Text="Status do dispositivo" FontWeight="SemiBold" />
+            <Border BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8" Padding="12">
+                <TextBlock x:Name="StatusText" Text="Não conectado." TextWrapping="Wrap" />
+            </Border>
+            <TextBlock x:Name="FeedbackText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

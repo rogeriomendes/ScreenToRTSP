@@ -26,5 +26,9 @@ jobs:
         run: dotnet restore Tests/ScreenToRTSP.Tests/ScreenToRTSP.Tests.csproj
       - name: Run unit tests
         run: dotnet test Tests/ScreenToRTSP.Tests/ScreenToRTSP.Tests.csproj --configuration Release --no-restore
-      - name: Build
+      - name: Build Agent
         run: dotnet build ScreenToRTSP.csproj --configuration Release --no-restore
+      - name: Restore Manager
+        run: dotnet restore Manager/ScreenToRTSP.Manager.csproj
+      - name: Build Manager
+        run: dotnet build Manager/ScreenToRTSP.Manager.csproj --configuration Release --no-restore
