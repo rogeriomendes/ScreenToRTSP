@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using ScreenToRTSP.Core;
 
 namespace ScreenToRTSP
 {
