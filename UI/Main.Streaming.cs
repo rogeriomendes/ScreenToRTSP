@@ -108,7 +108,7 @@ namespace ScreenToRTSP
                 recoveryLimitLogged = false;
                 mediaServer.ResetCaptureFallback();
                 var config = GetStreamConfig();
-                streamOrchestrator.Start(config);
+                agentApplicationService.StartStreaming();
 
                 isTransmitting = true;
                 watchdogTimer.Start();
@@ -120,7 +120,7 @@ namespace ScreenToRTSP
             catch (Exception ex)
             {
                 MonitorHelper.ShowMessage("Erro ao iniciar: " + ex.Message, "Erro", MonitorHelper.MB_ICONERROR, _hwnd);
-                streamOrchestrator.Stop();
+                agentApplicationService.StopStreaming();
             }
         }
 
@@ -138,7 +138,7 @@ namespace ScreenToRTSP
                 SaveSettings();
             }
 
-            streamOrchestrator.Stop();
+            agentApplicationService.StopStreaming();
             UpdateStartStopVisuals();
             UpdateUrlStatus();
         }
@@ -237,7 +237,7 @@ namespace ScreenToRTSP
                 {
                     // The processes are alive but the publisher is stalled. Restart both
                     // sides so FFmpeg reconnects to a freshly initialized MediaMTX path.
-                    streamOrchestrator.Stop();
+                    agentApplicationService.StopStreaming();
                     streamOrchestrator.Start(cfg);
                 }
                 else
