@@ -43,8 +43,15 @@ namespace ScreenToRTSP.Core
         private string _cachedLocalIp;
         private long _cachedIpTick;
 
-        public bool IsFfmpegRunning => ffmpegProcess != null && !ffmpegProcess.HasExited;
-        public bool IsMediaMtxRunning => mediamtxProcess != null && !mediamtxProcess.HasExited;
+        public bool IsFfmpegRunning => IsProcessRunning(ffmpegProcess);
+        public bool IsMediaMtxRunning => IsProcessRunning(mediamtxProcess);
+
+        private static bool IsProcessRunning(Process proc)
+        {
+            if (proc == null) return false;
+            try { return !proc.HasExited; }
+            catch (InvalidOperationException) { return false; }
+        }
 
         public MediaServer()
         {
@@ -118,10 +125,10 @@ namespace ScreenToRTSP.Core
         {
             currentConfig = config;
             string mediamtxExe = GetMediamtxPath();
-            if (mediamtxProcess == null || mediamtxProcess.HasExited)
+            if (!IsMediaMtxRunning)
             {
-                mediamtxProcess = new Process();
-                mediamtxProcess.StartInfo = new ProcessStartInfo
+                var proc = new Process();
+                proc.StartInfo = new ProcessStartInfo
                 {
                     FileName = mediamtxExe,
                     WorkingDirectory = config.AppDataPath,
@@ -131,16 +138,16 @@ namespace ScreenToRTSP.Core
                     RedirectStandardError = true,
                     RedirectStandardOutput = true,
                 };
-                mediamtxProcess.EnableRaisingEvents = true;
-                var startedMediaMtx = mediamtxProcess;
-                startedMediaMtx.Exited += (s, e) => HandleProcessExit(startedMediaMtx, StreamProcessKind.MediaMtx);
-                mediamtxProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
-                mediamtxProcess.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.MediaMtx, e.Data, "MediaMTX");
-                mediamtxProcess.Start();
+                proc.EnableRaisingEvents = true;
+                proc.Exited += (s, e) => HandleProcessExit(proc, StreamProcessKind.MediaMtx);
+                proc.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[MediaMTX] " + e.Data); };
+                proc.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.MediaMtx, e.Data, "MediaMTX");
+                proc.Start();
+                mediamtxProcess = proc;
                 healthTracker.MarkStarted(StreamProcessKind.MediaMtx, DateTimeOffset.Now);
-                jobObject.AddProcess(mediamtxProcess);
-                mediamtxProcess.BeginOutputReadLine();
-                mediamtxProcess.BeginErrorReadLine();
+                jobObject.AddProcess(proc);
+                proc.BeginOutputReadLine();
+                proc.BeginErrorReadLine();
             }
         }
 
@@ -152,10 +159,14 @@ namespace ScreenToRTSP.Core
         }
 
         public bool forceGdigrab = false;
+        public bool forceCpuEncoder = false;
+        private volatile bool sawHardwareEncoderError = false;
 
         public void ResetCaptureFallback()
         {
             forceGdigrab = false;
+            forceCpuEncoder = false;
+            sawHardwareEncoderError = false;
             CaptureFallbackReason = null;
             ActiveCaptureBackend = "—";
         }
@@ -172,7 +183,8 @@ namespace ScreenToRTSP.Core
         {
             currentConfig = config;
             string ffmpegExe = GetFfmpegPath();
-            if (ffmpegProcess != null && !ffmpegProcess.HasExited) return;
+            if (IsFfmpegRunning) return;
+            sawHardwareEncoderError = false;
 
             string auth = "";
             if (config.UseAuth && !string.IsNullOrEmpty(config.Username) && !string.IsNullOrEmpty(config.Password))
@@ -182,16 +194,17 @@ namespace ScreenToRTSP.Core
             string rtspUrl = $"rtsp://{auth}127.0.0.1:{config.Port}/{streamName}";
             string rtspUrlLow = $"rtsp://{auth}127.0.0.1:{config.Port}/{streamName}_low";
 
+            int effectiveEncoder = forceCpuEncoder ? 0 : config.EncoderIndex;
             string bitrate = config.QualityIndex == 0 ? "1M" : (config.QualityIndex == 2 ? "6M" : "3M");
             string encoderArgs = $"-c:v libx264 -preset ultrafast -tune zerolatency -threads 2 -g {config.Fps}";
-            if (config.EncoderIndex == 1) encoderArgs = $"-c:v h264_nvenc -preset p1 -tune ull -g {config.Fps}";
-            else if (config.EncoderIndex == 2) encoderArgs = $"-c:v h264_qsv -preset veryfast -g {config.Fps}";
+            if (effectiveEncoder == 1) encoderArgs = $"-c:v h264_nvenc -preset p1 -tune ull -g {config.Fps}";
+            else if (effectiveEncoder == 2) encoderArgs = $"-c:v h264_qsv -preset veryfast -g {config.Fps}";
 
             // Capture selection is isolated so DXGI/GDI decisions can be tested independently.
             var capturePlan = ScreenCaptureCommandBuilder.Build(config, forceGdigrab, MonitorHelper.GetMonitors().Count);
             bool useDdaGrab = capturePlan.UseDdaGrab;
             ActiveCaptureBackend = useDdaGrab ? "DXGI" : "GDI";
-            if (!forceGdigrab)
+            if (!forceGdigrab && !forceCpuEncoder)
                 CaptureFallbackReason = null;
             else if (string.IsNullOrWhiteSpace(CaptureFallbackReason))
                 CaptureFallbackReason = "Fallback para GDI solicitado pelo mecanismo de recuperação.";
@@ -200,10 +213,19 @@ namespace ScreenToRTSP.Core
             string drawMouse = config.ShowCursor ? "1" : "0";
             string ffmpegArgs;
 
-            if (useDdaGrab && config.EncoderIndex == 1 && !config.DualStream)
+            if (useDdaGrab && effectiveEncoder == 1)
             {
-                // Zero-copy GPU pipeline: D3D11va -> ddagrab -> h264_nvenc directly in VRAM
-                ffmpegArgs = $"-loglevel warning -stats -stats_period 2.0 -fflags nobuffer -flags low_delay -init_hw_device d3d11va -filter_complex \"{capturePlan.DdaGrabFilter}\" {encoderArgs} -b:v {bitrate} -rtsp_transport tcp -f rtsp {rtspUrl}";
+                if (config.DualStream)
+                {
+                    // Zero-copy GPU pipeline for main stream; only the 480p sub-stream is downloaded for CPU scaling.
+                    string filterComplex = $"{capturePlan.DdaGrabFilter},split=2[vmain][vlowsrc];[vlowsrc]hwdownload,format=bgra,scale=854:480:flags=fast_bilinear,format=yuv420p[vlowout]";
+                    ffmpegArgs = $"-loglevel warning -stats -stats_period 2.0 -fflags nobuffer -flags low_delay -init_hw_device d3d11va -filter_complex \"{filterComplex}\" -map \"[vmain]\" {encoderArgs} -b:v {bitrate} -rtsp_transport tcp -f rtsp {rtspUrl} -map \"[vlowout]\" {encoderArgs} -b:v 500k -rtsp_transport tcp -f rtsp {rtspUrlLow}";
+                }
+                else
+                {
+                    // Zero-copy GPU pipeline: D3D11va -> ddagrab -> h264_nvenc directly in VRAM
+                    ffmpegArgs = $"-loglevel warning -stats -stats_period 2.0 -fflags nobuffer -flags low_delay -init_hw_device d3d11va -filter_complex \"{capturePlan.DdaGrabFilter}\" {encoderArgs} -b:v {bitrate} -rtsp_transport tcp -f rtsp {rtspUrl}";
+                }
             }
             else
             {
@@ -220,8 +242,8 @@ namespace ScreenToRTSP.Core
                 }
             }
 
-            ffmpegProcess = new Process();
-            ffmpegProcess.StartInfo = new ProcessStartInfo
+            var startedProc = new Process();
+            startedProc.StartInfo = new ProcessStartInfo
             {
                 FileName = ffmpegExe,
                 Arguments = ffmpegArgs,
@@ -230,20 +252,19 @@ namespace ScreenToRTSP.Core
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
             };
-            ffmpegProcess.EnableRaisingEvents = true;
-            var startedFfmpeg = ffmpegProcess;
-            startedFfmpeg.Exited += (s, e) => HandleProcessExit(startedFfmpeg, StreamProcessKind.Ffmpeg);
-            ffmpegProcess.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
-            ffmpegProcess.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.Ffmpeg, e.Data, "FFMPEG");
-            ffmpegProcess.Start();
+            startedProc.EnableRaisingEvents = true;
+            startedProc.Exited += (s, e) => HandleProcessExit(startedProc, StreamProcessKind.Ffmpeg);
+            startedProc.OutputDataReceived += (s, e) => { if (e.Data != null) Console.WriteLine("[FFMPEG] " + e.Data); };
+            startedProc.ErrorDataReceived += (s, e) => HandleProcessDiagnostic(StreamProcessKind.Ffmpeg, e.Data, "FFMPEG");
+            startedProc.Start();
+            ffmpegProcess = startedProc;
             healthTracker.MarkStarted(StreamProcessKind.Ffmpeg, DateTimeOffset.Now);
-            jobObject.AddProcess(ffmpegProcess);
-            ffmpegProcess.BeginOutputReadLine();
-            ffmpegProcess.BeginErrorReadLine();
+            jobObject.AddProcess(startedProc);
+            startedProc.BeginOutputReadLine();
+            startedProc.BeginErrorReadLine();
 
-            if (!forceGdigrab)
+            if (!forceGdigrab || (!forceCpuEncoder && effectiveEncoder != 0))
             {
-                var startedProc = ffmpegProcess;
                 System.Threading.Tasks.Task.Run(async () =>
                 {
                     await System.Threading.Tasks.Task.Delay(1500).ConfigureAwait(false);
@@ -256,9 +277,25 @@ namespace ScreenToRTSP.Core
                         {
                             if (startedProc.HasExited)
                             {
-                                forceGdigrab = true;
-                                CaptureFallbackReason = "DXGI encerrou durante a inicialização; tentando GDI.";
-                                Console.WriteLine("[CAPTURE] " + CaptureFallbackReason);
+                                bool encoderError = effectiveEncoder != 0 && !forceCpuEncoder && sawHardwareEncoderError;
+
+                                if (encoderError)
+                                {
+                                    forceCpuEncoder = true;
+                                    CaptureFallbackReason = "Encoder de hardware indisponível; alternando para CPU (libx264).";
+                                    Console.WriteLine("[ENCODER] " + CaptureFallbackReason);
+                                }
+                                else if (!forceGdigrab)
+                                {
+                                    forceGdigrab = true;
+                                    CaptureFallbackReason = "DXGI encerrou durante a inicialização; tentando GDI.";
+                                    Console.WriteLine("[CAPTURE] " + CaptureFallbackReason);
+                                }
+                                else
+                                {
+                                    return;
+                                }
+
                                 LaunchFFmpeg(currentConfig);
                             }
                         }
@@ -280,8 +317,23 @@ namespace ScreenToRTSP.Core
                 return;
             }
 
+            if (kind == StreamProcessKind.Ffmpeg && IsHardwareEncoderFailureLine(line))
+            {
+                sawHardwareEncoderError = true;
+            }
+
             Console.WriteLine($"[{prefix}] {line}");
             healthTracker.RecordDiagnostic(kind, line);
+        }
+
+        private static bool IsHardwareEncoderFailureLine(string line)
+        {
+            return line.Contains("Error while opening encoder", StringComparison.OrdinalIgnoreCase) ||
+                   line.Contains("Could not open encoder", StringComparison.OrdinalIgnoreCase) ||
+                   line.Contains("Driver does not support", StringComparison.OrdinalIgnoreCase) ||
+                   line.Contains("Cannot load nvcuda", StringComparison.OrdinalIgnoreCase) ||
+                   line.Contains("No NVENC capable devices", StringComparison.OrdinalIgnoreCase) ||
+                   (line.Contains("qsv", StringComparison.OrdinalIgnoreCase) && line.Contains("error", StringComparison.OrdinalIgnoreCase));
         }
 
         private void HandleProcessExit(Process process, StreamProcessKind kind)
