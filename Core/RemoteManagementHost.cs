@@ -24,18 +24,24 @@ namespace ScreenToRTSP.Core
         private readonly RemoteManagementOptions _options;
         private readonly AgentPairingService _pairingService;
         private readonly X509Certificate2 _certificate;
+        private readonly Action _startStreaming;
+        private readonly Action _stopStreaming;
         private WebApplication _application;
 
         public RemoteManagementHost(
             AgentApplicationService agent,
             RemoteManagementOptions options,
             AgentPairingService pairingService,
-            X509Certificate2 certificate = null)
+            X509Certificate2 certificate = null,
+            Action startStreaming = null,
+            Action stopStreaming = null)
         {
             _agent = agent ?? throw new ArgumentNullException(nameof(agent));
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _pairingService = pairingService ?? throw new ArgumentNullException(nameof(pairingService));
             _certificate = certificate;
+            _startStreaming = startStreaming;
+            _stopStreaming = stopStreaming;
         }
 
         public bool IsRunning => _application != null;
@@ -157,23 +163,53 @@ namespace ScreenToRTSP.Core
             app.MapGet("/api/v1/device/configuration", () => Results.Ok(_agent.GetConfiguration()));
             app.MapPost("/api/v1/stream/start", () =>
             {
-                _agent.StartStreaming();
-                return Results.Ok(new AgentCommandResultDto
+                try
                 {
-                    Succeeded = true,
-                    Message = "Solicitação de início enviada.",
-                    CompletedAt = DateTimeOffset.UtcNow
-                });
+                    if (_startStreaming != null) _startStreaming();
+                    else _agent.StartStreaming();
+
+                    return Results.Ok(new AgentCommandResultDto
+                    {
+                        Succeeded = true,
+                        Message = "Transmissão iniciada ou já estava ativa.",
+                        CompletedAt = DateTimeOffset.UtcNow
+                    });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.Conflict(new { error = "stream_start_unavailable", message = ex.Message });
+                }
+                catch (Exception)
+                {
+                    return Results.Problem(
+                        title: "Não foi possível iniciar a transmissão.",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
             });
             app.MapPost("/api/v1/stream/stop", () =>
             {
-                _agent.StopStreaming();
-                return Results.Ok(new AgentCommandResultDto
+                try
                 {
-                    Succeeded = true,
-                    Message = "Solicitação de parada enviada.",
-                    CompletedAt = DateTimeOffset.UtcNow
-                });
+                    if (_stopStreaming != null) _stopStreaming();
+                    else _agent.StopStreaming();
+
+                    return Results.Ok(new AgentCommandResultDto
+                    {
+                        Succeeded = true,
+                        Message = "Solicitação de parada concluída.",
+                        CompletedAt = DateTimeOffset.UtcNow
+                    });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.Conflict(new { error = "stream_stop_unavailable", message = ex.Message });
+                }
+                catch (Exception)
+                {
+                    return Results.Problem(
+                        title: "Não foi possível parar a transmissão.",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
             });
 
             try
