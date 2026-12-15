@@ -29,8 +29,13 @@ namespace ScreenToRTSP.Tests
                 orchestrator,
                 () => new AgentStatusDto { IsTransmitting = false });
 
+            var remoteStartCalled = false;
+            var remoteStopCalled = false;
             _host = new RemoteManagementHost(service,
-                new RemoteManagementOptions { Enabled = true, Port = port }, pairing);
+                new RemoteManagementOptions { Enabled = true, Port = port },
+                pairing,
+                startStreaming: () => remoteStartCalled = true,
+                stopStreaming: () => remoteStopCalled = true);
             Assert.True(await _host.StartAsync());
 
             _client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
@@ -54,6 +59,14 @@ namespace ScreenToRTSP.Tests
                 new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             var authorized = await _client.GetAsync("/api/v1/device/status");
             Assert.Equal(HttpStatusCode.OK, authorized.StatusCode);
+
+            var startResponse = await _client.PostAsync("/api/v1/stream/start", null);
+            Assert.Equal(HttpStatusCode.OK, startResponse.StatusCode);
+            Assert.True(remoteStartCalled);
+
+            var stopResponse = await _client.PostAsync("/api/v1/stream/stop", null);
+            Assert.Equal(HttpStatusCode.OK, stopResponse.StatusCode);
+            Assert.True(remoteStopCalled);
 
             var device = Assert.Single(pairing.GetPairedDevices());
             Assert.True(pairing.RevokeDevice(device.DeviceId));
