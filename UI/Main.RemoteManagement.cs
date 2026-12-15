@@ -103,7 +103,9 @@ namespace ScreenToRTSP
                                 ListenOnLan = chkRemoteManagementLan.IsOn
                             },
                             _agentPairingService,
-                            certificate);
+                            certificate,
+                            StartRemoteStreaming,
+                            StopRemoteStreaming);
 
                         var started = await _remoteManagementHost.StartAsync();
                         txtRemoteManagementStatus.Text = started
@@ -150,6 +152,26 @@ namespace ScreenToRTSP
                 CopyToClipboard(code);
                 txtRemoteManagementStatus.Text = "Código gerado e copiado. Expira em 5 minutos.";
             };
+        }
+
+        // Remote commands must use the same WinUI lifecycle as local controls so
+        // isTransmitting, watchdog, dashboard and RTSP links stay synchronized.
+        private void StartRemoteStreaming()
+        {
+            InvokeOnUiThread(() =>
+            {
+                if (isTransmitting) return;
+                StartStreamingCore();
+            });
+        }
+
+        private void StopRemoteStreaming()
+        {
+            InvokeOnUiThread(() =>
+            {
+                if (!isTransmitting) return;
+                BtnStop_Click(null, null);
+            });
         }
 
         private async Task StopRemoteManagementAsync()
