@@ -300,6 +300,11 @@ namespace ScreenToRTSP.Core
         }
     }
 
+    public sealed class PairingChallengeRequest
+    {
+        public string ClientNonce { get; set; }
+    }
+
     public sealed class AgentPairingRequest
     {
         public string PairingCode { get; set; }
