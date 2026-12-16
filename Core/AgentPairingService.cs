@@ -54,6 +54,7 @@ namespace ScreenToRTSP.Core
                 if (string.IsNullOrWhiteSpace(certificateFingerprint) || certificateFingerprint.Length != 64)
                     throw new ArgumentException("Identidade do certificado inválida.", nameof(certificateFingerprint));
 
+                _failedAttempts++;
                 var serverNonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
                 var payload = $"{clientNonce.ToUpperInvariant()}\n{serverNonce}\n{certificateFingerprint.ToUpperInvariant()}";
                 var salt = Convert.FromHexString(serverNonce);
