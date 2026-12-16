@@ -16,6 +16,7 @@ namespace ScreenToRTSP.Core
         private readonly TimeProvider _timeProvider;
         private readonly List<AgentCredentialRecord> _credentials;
         private string _pendingCodeHash;
+        private string _pendingCode;
         private DateTimeOffset _pendingExpiresAt;
         private int _failedAttempts;
 
@@ -33,10 +34,36 @@ namespace ScreenToRTSP.Core
             lock (_sync)
             {
                 var code = RandomNumberGenerator.GetInt32(0, 100_000_000).ToString("D8");
+                _pendingCode = code;
                 _pendingCodeHash = Hash(code);
                 _pendingExpiresAt = _timeProvider.GetUtcNow().Add(lifetime ?? TimeSpan.FromMinutes(5));
                 _failedAttempts = 0;
                 return code;
+            }
+        }
+
+        public PairingChallengeResult CreateChallengeProof(string clientNonce, string certificateFingerprint)
+        {
+            lock (_sync)
+            {
+                if (_pendingCode == null || _timeProvider.GetUtcNow() >= _pendingExpiresAt || _failedAttempts >= 5)
+                    throw new InvalidOperationException("O pareamento não está ativo ou expirou.");
+                if (string.IsNullOrWhiteSpace(clientNonce) || clientNonce.Length != 64 ||
+                    !clientNonce.All(Uri.IsHexDigit))
+                    throw new ArgumentException("Nonce de cliente inválido.", nameof(clientNonce));
+                if (string.IsNullOrWhiteSpace(certificateFingerprint) || certificateFingerprint.Length != 64)
+                    throw new ArgumentException("Identidade do certificado inválida.", nameof(certificateFingerprint));
+
+                var serverNonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                var payload = $"{clientNonce.ToUpperInvariant()}\n{serverNonce}\n{certificateFingerprint.ToUpperInvariant()}";
+                using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_pendingCode));
+                var proof = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload)));
+                return new PairingChallengeResult
+                {
+                    ServerNonce = serverNonce,
+                    CertificateFingerprint = certificateFingerprint.ToUpperInvariant(),
+                    Proof = proof
+                };
             }
         }
 
@@ -64,6 +91,7 @@ namespace ScreenToRTSP.Core
 
                 SaveCredentials();
                 _pendingCodeHash = null;
+                _pendingCode = null;
                 _pendingExpiresAt = default;
                 _failedAttempts = 0;
                 return AgentPairingResult.Success(token);
@@ -157,6 +185,13 @@ namespace ScreenToRTSP.Core
             public string TokenHash { get; set; }
             public DateTimeOffset CreatedAt { get; set; }
         }
+    }
+
+    public sealed class PairingChallengeResult
+    {
+        public string ServerNonce { get; set; }
+        public string CertificateFingerprint { get; set; }
+        public string Proof { get; set; }
     }
 
     public sealed class AgentPairingResult
