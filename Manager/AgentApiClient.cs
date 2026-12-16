@@ -41,6 +41,59 @@ namespace ScreenToRTSP.Manager
             _http.Timeout = TimeSpan.FromSeconds(8);
         }
 
+
+        public static async Task<AgentPairingOutcome> PairWithCodeAsync(Uri baseAddress, string pairingCode, string deviceName)
+        {
+            if (baseAddress == null || baseAddress.Scheme != Uri.UriSchemeHttps)
+                throw new InvalidOperationException("O pareamento pela rede exige HTTPS.");
+            if (string.IsNullOrWhiteSpace(pairingCode) || pairingCode.Trim().Length != 8 ||
+                !pairingCode.Trim().All(char.IsDigit))
+                throw new ArgumentException("Informe o código numérico de 8 dígitos.", nameof(pairingCode));
+
+            var clientNonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            using var bootstrapHandler = new HttpClientHandler();
+            bootstrapHandler.ServerCertificateCustomValidationCallback = (_, certificate, _, _) => certificate != null;
+            using var bootstrap = new HttpClient(bootstrapHandler)
+            {
+                BaseAddress = new Uri(baseAddress.ToString().TrimEnd('/') + "/"),
+                Timeout = TimeSpan.FromSeconds(8)
+            };
+
+            using var challengeResponse = await bootstrap.PostAsJsonAsync("api/v1/pair/challenge",
+                new { clientNonce });
+            await EnsureSuccess(challengeResponse);
+            var challenge = await challengeResponse.Content.ReadFromJsonAsync<PairingChallengeResponse>();
+            if (challenge == null || string.IsNullOrWhiteSpace(challenge.ServerNonce) ||
+                string.IsNullOrWhiteSpace(challenge.CertificateFingerprint) ||
+                string.IsNullOrWhiteSpace(challenge.Proof))
+                throw new InvalidOperationException("O Agent retornou um desafio de pareamento inválido.");
+
+            var fingerprint = NormalizeFingerprint(challenge.CertificateFingerprint);
+            if (fingerprint.Length != 64 || challenge.ServerNonce.Length != 64)
+                throw new InvalidOperationException("A identidade criptográfica do Agent é inválida.");
+
+            var payload = $"{clientNonce}\n{challenge.ServerNonce}\n{fingerprint}";
+            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(pairingCode.Trim()));
+            var expectedProof = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
+            byte[] receivedProof;
+            try { receivedProof = Convert.FromHexString(challenge.Proof); }
+            catch (FormatException) { throw new InvalidOperationException("A prova de identidade do Agent é inválida."); }
+            if (!CryptographicOperations.FixedTimeEquals(expectedProof, receivedProof))
+                throw new InvalidOperationException("Não foi possível autenticar o Agent com esse código. Confira o código e tente novamente.");
+
+            var pinnedClient = new AgentApiClient(baseAddress, fingerprint);
+            try
+            {
+                var token = await pinnedClient.PairAsync(pairingCode.Trim(), deviceName);
+                return new AgentPairingOutcome(pinnedClient, token, fingerprint);
+            }
+            catch
+            {
+                pinnedClient.Dispose();
+                throw;
+            }
+        }
+
         public void SetAccessToken(string token) => _accessToken = token;
 
         public async Task<string> PairAsync(string pairingCode, string deviceName)
@@ -110,6 +163,27 @@ namespace ScreenToRTSP.Manager
         }
 
         public void Dispose() => _http.Dispose();
+    }
+
+    public sealed class PairingChallengeResponse
+    {
+        public string ServerNonce { get; set; }
+        public string CertificateFingerprint { get; set; }
+        public string Proof { get; set; }
+    }
+
+    public sealed class AgentPairingOutcome
+    {
+        public AgentApiClient Client { get; }
+        public string AccessToken { get; }
+        public string CertificateFingerprint { get; }
+
+        public AgentPairingOutcome(AgentApiClient client, string accessToken, string certificateFingerprint)
+        {
+            Client = client;
+            AccessToken = accessToken;
+            CertificateFingerprint = certificateFingerprint;
+        }
     }
 
     public sealed class AgentStatus
