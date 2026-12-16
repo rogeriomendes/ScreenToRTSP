@@ -94,7 +94,8 @@ namespace ScreenToRTSP.Core
 
             app.Use(async (context, next) =>
             {
-                if (string.Equals(context.Request.Path.Value, "/api/v1/pair", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(context.Request.Path.Value, "/api/v1/pair", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(context.Request.Path.Value, "/api/v1/pair/challenge", StringComparison.OrdinalIgnoreCase))
                 {
                     await next();
                     return;
