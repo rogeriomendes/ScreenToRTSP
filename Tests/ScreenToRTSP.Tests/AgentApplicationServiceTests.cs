@@ -61,6 +61,46 @@ namespace ScreenToRTSP.Tests
             Assert.Same(expected, service.GetStatus());
         }
 
+
+        [Fact]
+        public void UpdateConfiguration_ValidatesAndDelegatesConfiguration()
+        {
+            AgentConfigurationDto received = null;
+            using var orchestrator = new StreamOrchestrator(new FakeRuntime());
+            var service = new AgentApplicationService(
+                () => CreateConfig(), orchestrator, () => new AgentStatusDto(),
+                configuration => received = configuration);
+            var configuration = new AgentConfigurationDto
+            {
+                RtspPort = "8555",
+                StreamName = "front_desk",
+                FramesPerSecond = "20",
+                QualityIndex = 1,
+                EncoderIndex = 0,
+                MonitorIndex = 0
+            };
+
+            service.UpdateConfiguration(configuration);
+
+            Assert.Same(configuration, received);
+        }
+
+        [Fact]
+        public void UpdateConfiguration_RejectsInvalidPort()
+        {
+            using var orchestrator = new StreamOrchestrator(new FakeRuntime());
+            var service = new AgentApplicationService(
+                () => CreateConfig(), orchestrator, () => new AgentStatusDto(), _ => { });
+            var configuration = new AgentConfigurationDto
+            {
+                RtspPort = "70000",
+                StreamName = "camera",
+                FramesPerSecond = "20"
+            };
+
+            Assert.Throws<ArgumentException>(() => service.UpdateConfiguration(configuration));
+        }
+
         private static StreamConfig CreateConfig() => new StreamConfig
         {
             AppDataPath = "C:\\ScreenToRTSP",

@@ -93,35 +93,43 @@ namespace ScreenToRTSP
             try
             {
                 if (isTransmitting) return;
-
-                string actualPassForCheck = string.IsNullOrEmpty(txtPassword.Password) ? currentPassword : txtPassword.Password;
-                if (chkAuth.IsOn && (string.IsNullOrEmpty(txtUsername.Text) || string.IsNullOrEmpty(actualPassForCheck)))
-                {
-                    isLoading = true;
-                    chkAuth.IsOn = false;
-                    isLoading = false;
-                }
-
-                SaveSettings();
-                streamRecoveryPolicy.Reset();
-                rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
-                recoveryLimitLogged = false;
-                mediaServer.ResetCaptureFallback();
-                var config = GetStreamConfig();
-                agentApplicationService.StartStreaming();
-
-                isTransmitting = true;
-                watchdogTimer.Start();
-
-                UpdateStartStopVisuals();
-                UpdateUrlStatus();
-                if (trayIcon != null) trayIcon.Visible = true;
+                StartStreamingCore();
             }
             catch (Exception ex)
             {
                 MonitorHelper.ShowMessage("Erro ao iniciar: " + ex.Message, "Erro", MonitorHelper.MB_ICONERROR, _hwnd);
                 agentApplicationService.StopStreaming();
             }
+        }
+
+        // Shared start path used by local UI and authenticated remote commands.
+        // Exceptions intentionally propagate so the remote API can report failure.
+        private void StartStreamingCore()
+        {
+            if (isTransmitting) return;
+
+            string actualPassForCheck = string.IsNullOrEmpty(txtPassword.Password) ? currentPassword : txtPassword.Password;
+            if (chkAuth.IsOn && (string.IsNullOrEmpty(txtUsername.Text) || string.IsNullOrEmpty(actualPassForCheck)))
+            {
+                isLoading = true;
+                chkAuth.IsOn = false;
+                isLoading = false;
+            }
+
+            SaveSettings();
+            streamRecoveryPolicy.Reset();
+            rtspFailureDetector.Reset(DateTimeOffset.UtcNow);
+            recoveryLimitLogged = false;
+            mediaServer.ResetCaptureFallback();
+            var config = GetStreamConfig();
+            agentApplicationService.StartStreaming();
+
+            isTransmitting = true;
+            watchdogTimer.Start();
+
+            UpdateStartStopVisuals();
+            UpdateUrlStatus();
+            if (trayIcon != null) trayIcon.Visible = true;
         }
 
         private void BtnStop_Click(object sender, EventArgs e)

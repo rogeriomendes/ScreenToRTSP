@@ -113,9 +113,14 @@ namespace ScreenToRTSP
             webPanel = new WebPanel(this);
             mediaServer = new MediaServer();
             streamOrchestrator = new StreamOrchestrator(mediaServer);
-            agentApplicationService = new AgentApplicationService(GetStreamConfig, streamOrchestrator, BuildAgentStatusSnapshot);
+            agentApplicationService = new AgentApplicationService(
+                () => InvokeOnUiThread(GetStreamConfig),
+                streamOrchestrator,
+                () => InvokeOnUiThread(BuildAgentStatusSnapshot),
+                ApplyAgentConfiguration);
 
             SetupControls();
+            InitializeRemoteManagement();
             SetupTrayIcon();
             SetupTimers();
 
@@ -406,6 +411,7 @@ namespace ScreenToRTSP
                 isForceClosing = true;
                 trayIcon.Dispose();
                 streamOrchestrator?.Stop();
+                _ = StopRemoteManagementAsync();
                 webPanel?.Stop();
                 Application.Current.Exit();
             });
@@ -541,6 +547,7 @@ namespace ScreenToRTSP
                 return;
             }
             SaveSettings();
+            _ = StopRemoteManagementAsync();
             streamOrchestrator?.Dispose();
             webPanel?.Stop();
             trayIcon?.Dispose();

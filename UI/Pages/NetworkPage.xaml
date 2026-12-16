@@ -48,6 +48,19 @@
                     </controls:SettingsCard>
                 </controls:SettingsExpander.Items>
             </controls:SettingsExpander>
+            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,12,0,0">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Gerenciamento remoto" FontWeight="SemiBold" />
+                    <TextBlock Text="Ative o gerenciamento para permitir que o Manager encontre este Agent na rede local. A descoberta não expõe códigos nem credenciais." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <ToggleSwitch x:Name="chkRemoteManagementLan" x:FieldModifier="internal" Header="Permitir conexões pela rede local (HTTPS)" IsOn="False" />
+                    <ToggleSwitch x:Name="chkRemoteManagement" x:FieldModifier="internal" Header="Ativar gerenciamento" IsOn="False" />
+                    <TextBlock x:Name="txtRemoteManagementStatus" x:FieldModifier="internal" Text="Desativado" TextWrapping="Wrap" />
+                    <TextBlock x:Name="txtCertificateFingerprint" x:FieldModifier="internal" Visibility="Collapsed" />
+                    <Button x:Name="btnGeneratePairingCode" x:FieldModifier="internal" Content="Gerar código de pareamento" IsEnabled="False" />
+                    <TextBlock x:Name="txtPairingCode" x:FieldModifier="internal" FontSize="24" FontWeight="Bold" CharacterSpacing="150" Text="--------" />
+                    <TextBlock Text="Informe este código no Manager. Ele expira em 5 minutos, é válido para um único pareamento e não precisa copiar nenhuma chave ou certificado." FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
