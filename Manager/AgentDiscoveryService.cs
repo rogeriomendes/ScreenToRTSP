@@ -13,7 +13,9 @@ namespace ScreenToRTSP.Manager
         public string Name { get; init; }
         public IPAddress Address { get; init; }
         public int Port { get; init; } = 8890;
-        public string Url => $"https://{Address}:{Port}";
+        public string Url => Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6
+            ? $"https://[{Address}]:{Port}"
+            : $"https://{Address}:{Port}";
         public override string ToString() => $"{Name}  —  {Address}:{Port}";
     }
 
@@ -28,7 +30,7 @@ namespace ScreenToRTSP.Manager
 
             discovery.ServiceInstanceDiscovered += (_, args) =>
             {
-                var instance = args.ServiceInstanceName.ToString();
+                var instance = args.ServiceInstanceName.ToString().TrimEnd('.');
                 if (!instance.EndsWith("._screentortsp._tcp.local", StringComparison.OrdinalIgnoreCase))
                     return;
                 mdns.SendQuery(args.ServiceInstanceName, type: DnsType.SRV);
