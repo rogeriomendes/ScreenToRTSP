@@ -24,7 +24,6 @@ namespace ScreenToRTSP.Core
             _profile.AddProperty("version", "1");
             _profile.AddProperty("scheme", "https");
             _discovery.Advertise(_profile);
-            _discovery.Announce(_profile);
         }
 
         private static bool IsPrivateAddress(IPAddress address)
