@@ -114,6 +114,27 @@ namespace ScreenToRTSP.Core
                 await next();
             });
 
+            app.MapPost("/api/v1/pair/challenge", (PairingChallengeRequest request) =>
+            {
+                if (request == null || _certificate == null)
+                    return Results.BadRequest(new { error = "pairing_challenge_unavailable" });
+
+                try
+                {
+                    var fingerprint = Convert.ToHexString(
+                        System.Security.Cryptography.SHA256.HashData(_certificate.RawData));
+                    return Results.Ok(_pairingService.CreateChallengeProof(request.ClientNonce, fingerprint));
+                }
+                catch (ArgumentException ex)
+                {
+                    return Results.BadRequest(new { error = "invalid_challenge", message = ex.Message });
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Results.Conflict(new { error = "pairing_unavailable", message = ex.Message });
+                }
+            });
+
             app.MapPost("/api/v1/pair", (AgentPairingRequest request) =>
             {
                 if (request == null)
