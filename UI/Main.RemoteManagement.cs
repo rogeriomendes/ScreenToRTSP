@@ -114,10 +114,7 @@ namespace ScreenToRTSP
                                 ? $"API HTTPS ativa na rede local, porta 8890. Computador: {Environment.MachineName}"
                                 : "API ativa somente nesta máquina: http://127.0.0.1:8890")
                             : "A API não foi iniciada.";
-                        txtCertificateFingerprint.Text = certificate == null
-                            ? ""
-                            : "SHA-256 do certificado (confira no Manager): " +
-                              Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(certificate.RawData));
+                        txtCertificateFingerprint.Text = "";
                         chkRemoteManagementLan.IsEnabled = false;
                         if (started && chkRemoteManagementLan.IsOn)
                         {
