@@ -73,8 +73,12 @@ namespace ScreenToRTSP.Manager
                 throw new InvalidOperationException("A identidade criptográfica do Agent é inválida.");
 
             var payload = $"{clientNonce}\n{challenge.ServerNonce}\n{fingerprint}";
-            using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(pairingCode.Trim()));
+            var proofKey = Rfc2898DeriveBytes.Pbkdf2(
+                pairingCode.Trim(), Convert.FromHexString(challenge.ServerNonce),
+                300_000, HashAlgorithmName.SHA256, 32);
+            using var hmac = new HMACSHA256(proofKey);
             var expectedProof = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
+            CryptographicOperations.ZeroMemory(proofKey);
             byte[] receivedProof;
             try { receivedProof = Convert.FromHexString(challenge.Proof); }
             catch (FormatException) { throw new InvalidOperationException("A prova de identidade do Agent é inválida."); }
