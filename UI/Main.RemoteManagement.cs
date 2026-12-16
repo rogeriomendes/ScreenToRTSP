@@ -11,6 +11,7 @@ namespace ScreenToRTSP
         private AgentPairingService _agentPairingService;
         private RemoteManagementHost _remoteManagementHost;
         private AgentCertificateStore _agentCertificateStore;
+        private AgentMdnsAdvertiser _agentMdnsAdvertiser;
 
         // ASP.NET Core serves requests on thread-pool threads, while WinUI controls
         // are dispatcher-affine. Keep the operation synchronous for the Agent service,
@@ -118,6 +119,11 @@ namespace ScreenToRTSP
                             : "SHA-256 do certificado (confira no Manager): " +
                               Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(certificate.RawData));
                         chkRemoteManagementLan.IsEnabled = false;
+                        if (started && chkRemoteManagementLan.IsOn)
+                        {
+                            _agentMdnsAdvertiser?.Dispose();
+                            _agentMdnsAdvertiser = new AgentMdnsAdvertiser(8890);
+                        }
                         btnGeneratePairingCode.IsEnabled = started;
                     }
                     else
@@ -127,6 +133,8 @@ namespace ScreenToRTSP
                         txtRemoteManagementStatus.Text = "Desativado.";
                         txtPairingCode.Text = "--------";
                         txtCertificateFingerprint.Text = "";
+                        _agentMdnsAdvertiser?.Dispose();
+                        _agentMdnsAdvertiser = null;
                         btnGeneratePairingCode.IsEnabled = false;
                         chkRemoteManagementLan.IsEnabled = true;
                     }
@@ -134,6 +142,8 @@ namespace ScreenToRTSP
                 catch (Exception ex)
                 {
                     chkRemoteManagement.IsOn = false;
+                    _agentMdnsAdvertiser?.Dispose();
+                    _agentMdnsAdvertiser = null;
                     txtRemoteManagementStatus.Text = "Falha ao iniciar a API: " + ex.Message;
                     btnGeneratePairingCode.IsEnabled = false;
                     chkRemoteManagementLan.IsEnabled = true;
@@ -176,6 +186,8 @@ namespace ScreenToRTSP
 
         private async Task StopRemoteManagementAsync()
         {
+            _agentMdnsAdvertiser?.Dispose();
+            _agentMdnsAdvertiser = null;
             if (_remoteManagementHost != null)
                 await _remoteManagementHost.StopAsync();
         }
