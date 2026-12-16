@@ -52,6 +52,16 @@ namespace ScreenToRTSP.Manager
             return !string.IsNullOrWhiteSpace(token);
         }
 
+        public bool TryGet(string agentUrl, out string fingerprint, out string token)
+        {
+            var normalizedUrl = NormalizeUrl(agentUrl);
+            var record = Load().FirstOrDefault(x =>
+                string.Equals(x.AgentUrl, normalizedUrl, StringComparison.OrdinalIgnoreCase));
+            fingerprint = record?.Fingerprint;
+            token = record?.Token;
+            return !string.IsNullOrWhiteSpace(fingerprint) && !string.IsNullOrWhiteSpace(token);
+        }
+
         public void Remove(string agentUrl)
         {
             var normalizedUrl = NormalizeUrl(agentUrl);
