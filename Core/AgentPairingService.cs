@@ -56,8 +56,12 @@ namespace ScreenToRTSP.Core
 
                 var serverNonce = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
                 var payload = $"{clientNonce.ToUpperInvariant()}\n{serverNonce}\n{certificateFingerprint.ToUpperInvariant()}";
-                using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_pendingCode));
+                var salt = Convert.FromHexString(serverNonce);
+                var proofKey = Rfc2898DeriveBytes.Pbkdf2(
+                    _pendingCode, salt, 300_000, HashAlgorithmName.SHA256, 32);
+                using var hmac = new HMACSHA256(proofKey);
                 var proof = Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload)));
+                CryptographicOperations.ZeroMemory(proofKey);
                 return new PairingChallengeResult
                 {
                     ServerNonce = serverNonce,
